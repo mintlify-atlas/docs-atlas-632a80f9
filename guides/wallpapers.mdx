@@ -1,0 +1,95 @@
+---
+title: "Managing wallpapers with the Unit-3 WallpaperPicker"
+description: "Use the Quickshell WallpaperPicker (SUPER+P) to browse, apply per-monitor or system-wide wallpapers, and add your own images to ~/Pictures/wallpapers/."
+---
+
+Unit-3 manages wallpapers through a built-in Quickshell widget called the WallpaperPicker. It presents a full-screen carousel of every image in `~/Pictures/wallpapers/`, lets you scroll through thumbnails, and applies your selection instantly via `awww` — no config file editing required.
+
+## Using the wallpaper picker
+
+Press `SUPER+P` to launch the WallpaperPicker. The keybind runs `~/.config/quickshell/wallpaper.sh`, which checks whether the picker is already open and, if not, starts it with Quickshell:
+
+```bash
+#!/bin/bash
+pgrep -f "WallpaperPicker.qml" && exit 0
+QT_MEDIA_BACKEND=ffmpeg qs -p ~/.config/quickshell/widgets/WallpaperPicker.qml
+```
+
+Once open, the picker detects which monitor your cursor is on and shows a carousel of wallpaper thumbnails centred on that screen.
+
+<Steps>
+  <Step title="Navigate the carousel">
+    Use the arrow keys (`↑`/`↓` or `←`/`→`) or scroll the mouse wheel to move through your wallpapers. The selected image is displayed at full size in the centre.
+  </Step>
+  <Step title="Apply to this screen">
+    Click **THIS SCREEN** to apply the selected wallpaper only to the monitor where your cursor is sitting. The picker calls `awww img --outputs <monitor> <path>` internally.
+  </Step>
+  <Step title="Apply to all screens">
+    Click **ALL SCREENS** to set the same wallpaper on every connected monitor. This runs `awww img <path>`.
+  </Step>
+  <Step title="Close the picker">
+    Press `Esc` to dismiss the picker with its NieR-themed pixel-wave animation.
+  </Step>
+</Steps>
+
+<Tip>
+  You can also apply a wallpaper from the command line using the helper script directly:
+
+  ```bash
+  # Apply to a specific monitor
+  ~/.config/quickshell/setwallpaper.sh ~/Pictures/wallpapers/2b.png DP-1
+
+  # Apply to all monitors
+  ~/.config/quickshell/setwallpaper.sh ~/Pictures/wallpapers/2b.png both
+  ```
+</Tip>
+
+## Adding your own wallpapers
+
+The picker scans `~/Pictures/wallpapers/` on every launch, so adding a new image is as simple as copying it there.
+
+```bash
+cp ~/Downloads/my-wallpaper.png ~/Pictures/wallpapers/
+```
+
+The WallpaperPicker supports the following image formats:
+
+| Format | Extension |
+|--------|-----------|
+| JPEG   | `.jpg`, `.jpeg` |
+| PNG    | `.png` |
+| WebP   | `.webp` |
+
+The picker filters for these extensions automatically (case-insensitive). Any other file type in the directory is silently ignored.
+
+<Tip>
+  Organise your wallpapers into subdirectories — for example `~/Pictures/wallpapers/nier/` or `~/Pictures/wallpapers/landscapes/`. The current implementation lists files directly in `~/Pictures/wallpapers/`, so keep images you want available in the picker at the top level of that folder. Subdirectory support may be added in a future release.
+</Tip>
+
+## Default wallpapers
+
+When you run the installer, it asks:
+
+```
+[?] Install default wallpapers to ~/Pictures/wallpapers? [Y/n]
+```
+
+If you answer **yes** (`INSTALL_WALLPAPERS=true`), the installer copies all images from `assets/wallpapers/` in the Unit-3 repository into `~/Pictures/wallpapers/`. These are NieR:Automata-themed wallpapers curated to match the rice aesthetic.
+
+If you skipped this step during installation, you can copy them in manually from a fresh clone of the repo:
+
+```bash
+git clone --depth=1 https://github.com/samyns/Unit-3.git /tmp/Unit-3
+cp /tmp/Unit-3/assets/wallpapers/* ~/Pictures/wallpapers/
+rm -rf /tmp/Unit-3
+```
+
+<Note>
+  The installer uses `cp -n` (no-clobber), so re-running it will never overwrite wallpapers you have already added or renamed.
+</Note>
+
+## Wallpapers on multiple monitors
+
+The WallpaperPicker is monitor-aware: it detects which screen your cursor is on and offers to apply the wallpaper to that screen alone or to all screens at once.
+
+For information on configuring multiple monitors — including monitor names, resolution, refresh rate, and position — see the [multi-monitor guide](/guides/multi-monitor).

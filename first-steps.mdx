@@ -1,0 +1,160 @@
+---
+title: "First steps after installing Unit-3 on your Arch Linux"
+description: "Log in to Hyprland, understand what auto-starts, learn the full keybind set, pick a wallpaper, and make your first personalisation changes to Unit-3."
+---
+
+After rebooting or logging out, select the **Hyprland** session in your display manager (or type `Hyprland` at a TTY) and log in. You'll land on a dark, NieR-themed desktop with the Waybar status bar at the top and the full Quickshell widget layer already running. This page walks you through everything that's happened in the background and shows you the keybinds you need to start using your new environment.
+
+## Step 1: Log in to Hyprland
+
+If you're using a display manager such as SDDM or GDM, choose "Hyprland" from the session selector before entering your password. If you prefer a TTY login, add the following to your `~/.bashrc.local` to launch Hyprland automatically on TTY1:
+
+```bash
+# ~/.bashrc.local
+if [[ -z $DISPLAY && $XDG_VTNR -eq 1 ]]; then
+  exec Hyprland
+fi
+```
+
+## Step 2: Understand what auto-starts
+
+Hyprland runs the following `exec-once` commands from `~/.config/hypr/hyprland.conf` on every session start. You don't need to launch any of these manually.
+
+<Tabs>
+  <Tab title="Auto-started services">
+
+| Process | Command | Role |
+|---|---|---|
+| Quickshell | `env QT_MEDIA_BACKEND=ffmpeg qs` | Renders the app menu, lockscreen, wallpaper picker, notifications, and media player panel |
+| awww daemon | `awww-daemon` | Wallpaper daemon; the Quickshell wallpaper picker communicates with this process |
+| Waybar | `/usr/bin/waybar` | Status bar |
+| Lockscreen | `~/.config/quickshell/lock.sh` | Registers the PAM-backed lockscreen for idle lock events |
+| udiskie | `udiskie` | Auto-mounts removable media (USB drives, SD cards) |
+| polkit agent | `/usr/lib/polkit-kde-authentication-agent-1` | Shows graphical password prompts for privileged actions |
+| Wave check | `~/.config/quickshell/wave-check.sh` | Verifies the pixel-wave transition videos exist and generates them if missing |
+
+Quickshell also kills any running `dunst`, `mako`, or `swaync` instances on startup to avoid duplicate notification daemons.
+
+  </Tab>
+  <Tab title="Keybinds">
+
+See the full keybind table in Step 3 below.
+
+  </Tab>
+</Tabs>
+
+## Step 3: Learn the keybinds
+
+All keybinds are defined in `~/.config/hypr/hyprland.conf`. Add your own in `~/.config/hypr/user.conf` — that file is sourced at the end of the main config and is never overwritten by updates.
+
+<Tabs>
+  <Tab title="Application launch">
+
+| Keys | Action |
+|---|---|
+| `SUPER` (tap and release) | Open / close the Quickshell app menu |
+| `SUPER + T` | Open a Kitty terminal |
+| `SUPER + M` | Toggle Spotify (opens it if not running; moves it to the special `spotify` workspace if already open) |
+| `SUPER + P` | Open the Quickshell wallpaper picker |
+| `SUPER + R` | Restart Quickshell (`pkill qs`; it auto-restarts via the session) |
+| `SUPER + L` | Lock the screen (Quickshell lockscreen) |
+
+  </Tab>
+  <Tab title="Media player">
+
+| Keys | Action |
+|---|---|
+| `SUPER + Return` | Toggle the Quickshell media player panel |
+| `SUPER + SHIFT + Return` | Bring the Quickshell media player to the front |
+
+  </Tab>
+  <Tab title="Window management">
+
+| Keys | Action |
+|---|---|
+| `SUPER + Q` | Close the active window |
+| `SUPER + F` | Fullscreen the active window |
+| `SUPER + D` | Maximise the active window (fullscreen mode 1) |
+| `SUPER + V` | Toggle floating for the active window |
+| `SUPER + W` | Switch layout to **master** |
+| `SUPER + SHIFT + W` | Switch layout to **dwindle** |
+| `SUPER + Escape` | Exit Hyprland |
+
+  </Tab>
+  <Tab title="Focus and movement">
+
+| Keys | Action |
+|---|---|
+| `SUPER + ←` | Move focus left |
+| `SUPER + →` | Move focus right |
+| `SUPER + ↑` | Move focus up |
+| `SUPER + ↓` | Move focus down |
+| `SUPER + SHIFT + ←` | Move window left |
+| `SUPER + SHIFT + →` | Move window right |
+| `SUPER + SHIFT + ↑` | Move window up |
+| `SUPER + SHIFT + ↓` | Move window down |
+| `ALT + Tab` | Cycle to the next window |
+| `ALT + SHIFT + Tab` | Cycle to the previous window |
+| `SUPER + mouse button 1` (drag) | Move a floating window |
+| `SUPER + mouse button 2` (drag) | Resize a floating window |
+
+  </Tab>
+  <Tab title="Workspaces">
+
+| Keys | Action |
+|---|---|
+| `ALT + 1` through `ALT + 0` | Switch to workspace 1–10 |
+| `SUPER + SHIFT + 1` through `SUPER + SHIFT + 0` | Move the active window to workspace 1–10 |
+| `SUPER + scroll up` | Move to the next workspace |
+| `SUPER + scroll down` | Move to the previous workspace |
+| `SUPER + S` | Toggle the special workspace (`magic`) |
+| `SUPER + SHIFT + S` | Move the active window to the special workspace (`magic`) |
+
+  </Tab>
+  <Tab title="Audio and brightness">
+
+| Keys | Action |
+|---|---|
+| `XF86AudioRaiseVolume` | Raise volume by 5% (`wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`) |
+| `XF86AudioLowerVolume` | Lower volume by 5% (`wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-`) |
+| `XF86AudioMute` | Toggle mute (`wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle`) |
+| `XF86MonBrightnessUp` | Raise brightness by 5% (`brightnessctl set 5%+`) |
+| `XF86MonBrightnessDown` | Lower brightness by 5% (`brightnessctl set 5%-`) |
+
+  </Tab>
+  <Tab title="Screenshots">
+
+| Keys | Action |
+|---|---|
+| `Print` | Region screenshot saved to `~/Screenshots/<timestamp>.png` (uses `grim` + `slurp`) |
+| `ALT + SHIFT + S` | Region screenshot via `hyprshot -m region` |
+
+  </Tab>
+</Tabs>
+
+## Step 4: Open a terminal
+
+Press `SUPER + T` to open a Kitty terminal. This is the fastest way to run commands, edit files, or check what's running. Kitty is configured at `~/.config/kitty/kitty.conf` and uses JetBrains Mono as its font.
+
+## Step 5: Pick a wallpaper
+
+Press `SUPER + P` to open the Quickshell wallpaper picker. It reads images from `~/Pictures/wallpapers/`. The installer copied a set of default wallpapers there; drop any additional images into that directory and they will appear in the picker immediately.
+
+## Step 6: Toggle the media player
+
+Press `SUPER + Return` to slide the Quickshell media player panel in and out. It connects to the active `playerctl`-compatible media source (Spotify, Firefox, mpd, etc.). Press `SUPER + SHIFT + Return` to bring it to the foreground if it's behind other content.
+
+## Personalising your setup
+
+<Tip>
+  Add your monitor configuration, custom keybinds, environment variables, and theme tweaks to `~/.config/hypr/user.conf`. This file is sourced by `hyprland.conf` on every startup and is **never** overwritten when you re-run the installer or pull updates. For example:
+
+  ```bash
+  # ~/.config/hypr/user.conf
+  monitor = DP-1, 2560x1440@144, 0x0, 1
+  bind    = SUPER, B, exec, firefox
+  env     = GTK_THEME, Adwaita-dark
+  ```
+
+  Shell aliases and exports belong in `~/.bashrc.local`, which is equally safe from updates.
+</Tip>

@@ -1,0 +1,170 @@
+---
+title: "Settings.qml reference: all configurable widget options"
+description: "Every Settings.qml property with its type, default, and description — global scale, player position, companion sprite size, colors, and animation durations."
+---
+
+`Settings.qml` is the single file you edit to change how Quickshell widgets look and behave. It is a QML singleton, meaning every widget in Unit-3 reads from the same instance at runtime. Properties cover everything from a global scale multiplier for HiDPI displays to the exact vertical position of the media player on screen.
+
+## Editing Settings.qml
+
+Open the file in your editor of choice:
+
+```bash
+nvim ~/.config/quickshell/settings/Settings.qml
+```
+
+Changes take effect the next time Quickshell restarts. You can restart it instantly with `SUPER+R` (which runs `pkill qs`; Quickshell auto-relaunches via the systemd user service or the `exec-once` line in `hyprland.conf`).
+
+---
+
+## Scale
+
+These properties control the global size multiplier and provide CSS-style viewport-relative sizing helpers used throughout the widget codebase.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `scale` | `real` | `1.0` | Global multiplier applied to every size that uses `s()`. Set to `1.25` for a 25 % enlargement on HiDPI displays. |
+| `screenW` | `real` | first screen width, fallback `1920` | Width of the primary monitor in pixels, auto-detected from `Quickshell.screens[0]`. |
+| `screenH` | `real` | first screen height, fallback `1080` | Height of the primary monitor in pixels. |
+| `vw(pct)` | `function → int` | — | Returns `pct` percent of `screenW`. Equivalent to CSS `vw`. Example: `Settings.vw(5)` on a 1920 px wide screen returns `96`. |
+| `vh(pct)` | `function → int` | — | Returns `pct` percent of `screenH`. Equivalent to CSS `vh`. |
+| `s(px)` | `function → int` | — | Returns `px * scale`, rounded to the nearest integer. Use this for any fixed pixel value that should grow with the global scale. |
+
+---
+
+## Player
+
+The media player widget floats over the desktop. These properties control its position, size, and background.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `playerBackground` | `bool` | `true` | Show a dark opaque background behind the player. Set to `false` for a fully transparent player. |
+| `playerBgColor` | `color` | `rgba(11, 10, 9, 0.92)` | Background fill color when `playerBackground` is `true`. Defaults to near-black at 92 % opacity. |
+| `playerPositionY` | `real` | `0.39` | Vertical position as a fraction of the screen height. `0.0` places the player at the top; `1.0` places it at the bottom. |
+| `playerMarginRight` | `int` | `s(20)` | Distance from the right edge of the screen in scaled pixels. |
+| `playerWidth` | `int` | `s(320)` | Width of the player widget in scaled pixels. |
+
+### Example: move the player lower and widen it
+
+```qml Settings.qml
+readonly property real playerPositionY: 0.6    // 60 % down the screen
+readonly property int  playerWidth:     s(380)  // wider panel
+```
+
+---
+
+## Companions
+
+The companion sprites (2B and 9S pixel art) that appear on the desktop.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `companionsMarginRight` | `int` | `s(20)` | Distance from the right edge of the screen in scaled pixels. |
+| `companionsSpriteSize` | `int` | `s(128)` | Width and height of each sprite in scaled pixels. |
+
+---
+
+## Colors
+
+These properties duplicate the core palette from `Theme.qml` for convenience, so widgets that need both layout values and colors only have to import one singleton.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `fg` | `color` | `#c8b89a` | Primary text — warm sepia parchment. |
+| `bg` | `color` | `#0b0a09` | Primary background — deepest layer. |
+| `a1` | `color` | `#c87060` | Red accent. |
+| `a2` | `color` | `#60a880` | Green accent. |
+| `a3` | `color` | `#6090c8` | Blue accent. |
+| `a4` | `color` | `#c8a860` | Gold accent. |
+| `ln` | `color` | `rgba(200, 184, 154, 0.12)` | Subtle border. |
+| `lnm` | `color` | `rgba(200, 184, 154, 0.22)` | Medium border. |
+| `curtainColor` | `color` | `#c8b89a` | Fill color for the pixel-wipe curtain transition. |
+
+---
+
+## Animations
+
+Durations that govern how Quickshell widgets reveal and hide themselves.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `revealDuration` | `int` | `460` ms | Time for a widget to fully animate in. |
+| `hideDuration` | `int` | `380` ms | Time for a widget to fully animate out. |
+| `coverTransitionStep` | `int` | `30` ms | Delay per step in the blocky pixel-wipe cover transition. Smaller values make the wipe faster. |
+
+---
+
+## Waybar
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `waybarHeight` | `int` | `28` px | Height of the Waybar status bar. This value is read by Quickshell widgets that need to account for the bar's reserved space. It must match the `height` set in your Waybar CSS. |
+
+---
+
+## Full source
+
+```qml ~/.config/quickshell/settings/Settings.qml
+pragma Singleton
+import QtQuick
+import Quickshell
+
+QtObject {
+
+    // ── SCALE GLOBAL ────────────────────────────────────────────
+
+    readonly property real scale: 1
+
+    readonly property real screenW: Quickshell.screens.length > 0
+                                    ? Quickshell.screens[0].width  : 1920
+    readonly property real screenH: Quickshell.screens.length > 0
+                                    ? Quickshell.screens[0].height : 1080
+
+    function vw(pct) { return Math.round(screenW * pct / 100) }
+    function vh(pct) { return Math.round(screenH * pct / 100) }
+    function s(px)   { return Math.round(px * scale) }
+
+    // ── PLAYER ──────────────────────────────────────────────────
+
+    readonly property bool  playerBackground:  true
+    readonly property color playerBgColor:     Qt.rgba(11/255, 10/255, 9/255, 0.92)
+    readonly property real  playerPositionY:   0.39
+    readonly property int   playerMarginRight: s(20)
+    readonly property int   playerWidth:       s(320)
+
+    // ── COMPANIONS ──────────────────────────────────────────────
+
+    readonly property int companionsMarginRight: s(20)
+    readonly property int companionsSpriteSize:  s(128)
+
+    // ── COULEURS GLOBALES ────────────────────────────────────────
+
+    readonly property color fg:           "#c8b89a"
+    readonly property color bg:           "#0b0a09"
+    readonly property color a1:           "#c87060"
+    readonly property color a2:           "#60a880"
+    readonly property color a3:           "#6090c8"
+    readonly property color a4:           "#c8a860"
+    readonly property color ln:           Qt.rgba(200/255, 184/255, 154/255, 0.12)
+    readonly property color lnm:          Qt.rgba(200/255, 184/255, 154/255, 0.22)
+    readonly property color curtainColor: "#c8b89a"
+
+    // ── ANIMATIONS ──────────────────────────────────────────────
+
+    readonly property int revealDuration:      460
+    readonly property int hideDuration:        380
+    readonly property int coverTransitionStep: 30
+
+    // ── WAYBAR ──────────────────────────────────────────────────
+
+    readonly property int waybarHeight: 28
+}
+```
+
+<Warning>
+`Settings.qml` is overwritten when you update Unit-3. Before pulling a new version, copy your changes to a backup file or commit them to a personal git branch so you can re-apply them after the update.
+</Warning>
+
+<Tip>
+If you are on a HiDPI display (e.g., a 4K monitor at native resolution), set `scale` to `1.5` or `2.0`. Every size that goes through `s()` — player width, companion sprite size, margins — will scale up automatically without you having to touch any other property.
+</Tip>

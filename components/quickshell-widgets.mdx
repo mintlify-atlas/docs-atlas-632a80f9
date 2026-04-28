@@ -1,0 +1,295 @@
+---
+title: "Quickshell QML widgets: Unit-3's complete NieR UI layer"
+description: "Unit-3's floating UI is built in Quickshell QML. Explore every widget: app menu, media player, notifications, lockscreen, wallpaper picker, and volume bar."
+---
+
+Quickshell is a scriptable Wayland shell toolkit that Unit-3 uses as its primary UI layer. Every floating panel — the app menu, media player, notification toasts, lockscreen, wallpaper picker, volume bar, and companion sprites — is a QML component rendered by the `qs` process that starts at login. All widgets share the sepia palette and Share Tech Mono typeface defined in `Theme.qml` and `Settings.qml`, and they communicate with Hyprland through named pipes (`/tmp/qs-*`) and Quickshell's built-in IPC.
+
+## Widget reference
+
+<AccordionGroup>
+
+  <Accordion title="App Menu — Menu.qml">
+    The App Menu is a 780 × 540 px floating panel that opens centred on the active monitor. It reads installed applications from `.desktop` files via `list-apps.sh` and organises them into nine categories.
+
+    **Trigger:** tap `SUPER` once (uses `bindr` to fire only on key-up, avoiding conflicts with other SUPER binds).
+
+    **Categories:**
+
+    | Key | Label |
+    | --- | --- |
+    | `all` | ALL |
+    | `dev` | DEVELOP |
+    | `sys` | SYSTEM |
+    | `net` | NETWORK |
+    | `media` | MEDIA |
+    | `office` | OFFICE |
+    | `graphics` | GRAPHICS |
+    | `games` | GAMES |
+    | `other` | OTHER |
+
+    Categories are inferred automatically from the `Categories=` field in each `.desktop` file. Only categories that contain at least one installed application appear in the sidebar.
+
+    **Search:** type in the search box to filter by application name or `.desktop` ID simultaneously. Arrow keys navigate the filtered list; `Enter` launches the highlighted entry.
+
+    **Open animation:** the panel slides in from the right with an OutExpo curve (440 ms), then a sépia wipe curtain retracts left to reveal the content (340 ms). A red scan line sweeps the panel on every open. Close reverses the sequence.
+
+    ```qml Menu.qml (wipe reveal timings)
+    NumberAnimation {
+        target: panelHost; property: "x"
+        from: (screenW-lw)/2 + lw + 2; to: (screenW-lw)/2
+        duration: 440; easing.type: Easing.OutExpo
+    }
+    ParallelAnimation {
+        NumberAnimation { target: wipeCurtain; property: "x";     duration: 340; easing.type: Easing.OutExpo }
+        NumberAnimation { target: wipeCurtain; property: "width"; duration: 340; easing.type: Easing.OutExpo }
+    }
+    ```
+
+    **Footer shortcuts:** four quick-launch buttons sit at the bottom of the panel.
+
+    | Label | Command |
+    | --- | --- |
+    | TERMINAL | `kitty` |
+    | FILES | `kitty -e yazi` |
+    | LOCK | `~/.config/quickshell/lock.sh` |
+    | SHUTDOWN | `systemctl poweroff` |
+
+    Keyboard hints (`↑↓ NAV`, `↵ OPEN`, `ESC CLOSE`) are shown in the footer's right section.
+  </Accordion>
+
+  <Accordion title="Media Player — Player.qml">
+    The Media Player is a 320 px wide floating panel anchored to the top-right corner of the screen at 39 % vertical offset. It reads metadata from any MPRIS-compatible player (Spotify, mpv, etc.) via `playerctl`, polling every second.
+
+    **Triggers:**
+
+    | Keybind | Action |
+    | --- | --- |
+    | `SUPER + Return` | Toggle player visibility |
+    | `SUPER + SHIFT + Return` | Bring player above all windows |
+
+    **Album art:** the cover is rendered as a 32 × 32 pixel grid in greyscale. Hovering the cursor over the cover reveals colour using the original pixel values — a radial brush (radius 2 cells) paints colour under the cursor while a decay timer fades it back to grey over ~60 frames. When the track changes, a blocky 12-step transition (zoom-out → swap → zoom-in, 30 ms per step) morphs the old cover into the new one.
+
+    **Controls:** `◀ PREV`, `PLAY / PAUSE`, `▶ NEXT` buttons use a fill-slide hover effect — hovering slides a sépia fill from left to right, inverting the label colour.
+
+    **Seekbar:** a thin horizontal bar shows playback position. Click or drag to seek; the position is sent to `playerctl position <seconds>`.
+
+    **Slide animation:** the player enters from the right edge with an OutExpo curve (460 ms) while a sépia wipe curtain covers and then reveals the content.
+
+    ```qml Player.qml (reveal sequence)
+    // Phase 1 — player slides in from right
+    NumberAnimation { target: wipeHost; property: "x"; from: pw+2; to: 0; duration: 460; easing.type: Easing.OutExpo }
+    // Phase 2 — curtain retracts to expose content
+    NumberAnimation { target: curtain; property: "width"; from: 320; to: 0; duration: 340; easing.type: Easing.OutExpo }
+    ```
+
+    **IPC control:** the player exposes three IPC methods callable from any terminal:
+
+    ```bash
+    qs ipc call player toggle   # show if hidden, hide if shown
+    qs ipc call player show     # show unconditionally
+    qs ipc call player hide     # hide unconditionally
+    ```
+
+    The status bar at the bottom of the player shows a blinking green dot when `STREAMING` (playing) or `IDLE` when paused, alongside the current time and `LOSSLESS 48k` tags.
+  </Accordion>
+
+  <Accordion title="Notifications — Notifications.qml">
+    The notification widget is a built-in replacement for dunst, mako, and swaync. It implements the Desktop Notifications spec via Quickshell's `NotificationServer` and renders toasts in the top-left corner of every monitor, 6 % down from the top.
+
+    **Toast anatomy:**
+
+    - A coloured left border (3 px) indicates urgency: dark red (`#6e2a2a`) for CRITICAL, muted ink (`#7a7358`) for INFO, and the base ink colour for NOTICE.
+    - A header row shows the urgency badge, the Japanese urgency label (`緊急` / `情報` / `通知`), the app name, and the current time.
+    - A 64 × 64 px thumbnail area (with NieR-style corner brackets and a sequential index badge) displays the notification image or app icon when available.
+    - The body text supports up to 4 lines before truncating.
+    - Action buttons render as outlined rectangles with a fill-slide hover effect.
+    - A progress bar at the bottom drains over the timeout duration.
+
+    **Timeouts:**
+
+    | Urgency | Default timeout |
+    | --- | --- |
+    | Normal / INFO | 5 000 ms |
+    | CRITICAL | 10 000 ms |
+
+    Hovering a notification pauses its timer; the timer restarts when you move the cursor away. Middle-click dismisses immediately. The close button (`✕`) in the header also dismisses with a shake + slide-out animation.
+
+    **Entry animation:** toasts slide in from the left (xOffset −40 → 0, 360 ms OutCubic) while a scan-line sweeps across the card (550 ms). Stacked toasts reflow with animated Y positions (280 ms OutCubic).
+
+    **Input mask:** the panel's click-through region is computed dynamically so that when no notifications are present the entire screen surface passes mouse events to windows underneath.
+
+    ```bash Testing notifications
+    notify-send "Test" "Notification body text"
+    notify-send -u critical "ATTENTION" "Critical level"
+    notify-send -u low "Info" "Low urgency"
+    ```
+  </Accordion>
+
+  <Accordion title="Lockscreen — lockscreen.qml">
+    The lockscreen is a separate Quickshell `ShellRoot` process launched by `lock.sh`. It covers all monitors at the `Overlay` layer, with exclusive keyboard focus on the primary screen.
+
+    **Pixel-wave transition:** opening and closing play MP4 video files (`wave_reveal.mp4` and `wave_hide.mp4`) stored in `~/.config/quickshell/videos/`. The reveal video plays until 34 ms before the end, then freezes on the last frame while the password panel slides down into view.
+
+    **Panel animation:** the central panel (380 px wide) drops from 200 px above centre with an OutExpo curve (580 ms) and fades in (320 ms). A sépia wipe curtain (yScale 1 → 0, 460 ms) uncovers the panel content. On hide, the sequence reverses.
+
+    **Password input:** uses a `TextInput` in `Password` mode with `·` as the echo character. Up to 6 dots visualise input length. Authentication is handled by `pamtester` with the `qs-lock` PAM service (configured in `/etc/pam.d/qs-lock`). A wrong password triggers a 5-step horizontal shake animation and shows `AUTHENTIFICATION ÉCHOUÉE` in dark red for 800 ms.
+
+    **Corner decorations:** four text labels render system information in each corner using Share Tech Mono at 9 px:
+
+    - Top-left: `SESSION LOCKED` and `NODE · user@arch` with a blinking red dot and Japanese subtitle `セッションロック中`
+    - Top-right: current time (`HH:MM:SS`)
+    - Bottom-left: kernel version and `WM · hyprland`
+    - Bottom-right: OS and GPU
+
+    **Ticker:** a scrolling status line runs along the bottom: `SYSTEM SCAN · OK ▸ MEMORY INTEGRITY · VERIFIED ▸ SESSION LOCKED · SECURE ▸ NETWORK UPLINK · STABLE ▸ THERMAL · NOMINAL ▸ AUTH DAEMON · LISTENING ▸`
+
+    **Lock background:** `lock.sh` calls `gen-lockbg.py` before invoking `hyprlock`, which generates a pixel-wave PNG at `~/.config/hypr/lockbg.png`. `hyprlock.conf` uses this as the background with zero blur. The fallback colour is `rgba(11, 9, 6, 1.0)`.
+
+    ```bash Triggering the lockscreen
+    # Via keybind (defined in hyprland.conf)
+    # SUPER + L
+
+    # Directly
+    ~/.config/quickshell/lock.sh
+    ```
+  </Accordion>
+
+  <Accordion title="Wallpaper Picker — WallpaperPicker.qml">
+    The Wallpaper Picker is a full-screen overlay launched by pressing `SUPER + P`. It scans `~/Pictures/wallpapers/` (or `$XDG_PICTURES_DIR/wallpapers/`) for files ending in `.jpg`, `.jpeg`, `.png`, or `.webp`.
+
+    **Trigger:** `SUPER + P` runs `~/.config/quickshell/wallpaper.sh`, which starts the picker as a separate Quickshell process covering only the monitor under the cursor.
+
+    **Pixel-wave transition:** identical to the lockscreen — `wave_reveal.mp4` plays on open, `wave_hide.mp4` plays on close.
+
+    **Carousel:** wallpapers are shown in a centred 3D-perspective carousel:
+
+    | Slot | Scale | Opacity |
+    | --- | --- | --- |
+    | Centre (selected) | 1.00 | 1.00 |
+    | ±1 (adjacent) | 0.54 | 0.65 |
+    | ±2 (far) | 0.35 | 0.30 |
+    | ±3+ (hidden) | — | 0.00 |
+
+    Navigate with `←` / `→` / `↑` / `↓` arrow keys, mouse scroll, or click an adjacent thumbnail. All transitions animate at 320 ms OutCubic. The selected thumbnail gains a sépia border (`#c8b89a`, 2 px) and a filename banner at the bottom.
+
+    **Applying a wallpaper:** a panel near the bottom of the screen offers two buttons:
+
+    | Button | Command |
+    | --- | --- |
+    | THIS SCREEN | `awww img --outputs <monitor> <file>` |
+    | ALL SCREENS | `awww img <file>` |
+
+    Pressing either button applies the wallpaper immediately and closes the picker.
+
+    **Corner decoration:** top-left shows `WALLPAPER SELECT` and the active monitor name; top-right shows the live clock; bottom-left shows `↑↓ / SCROLL  NAVIGATE  ·  ESC  QUIT`.
+  </Accordion>
+
+  <Accordion title="Volume Bar — VolumeBar.qml">
+    The Volume Bar is a vertical slider docked to the left edge of the active monitor. It is always running as part of the main Quickshell process but remains invisible until you hover within 65 px of the screen's left edge.
+
+    **Visual design:** 30 segments that morph between shapes:
+
+    | State | Width | Height | Shape |
+    | --- | --- | --- | --- |
+    | Filled | 14 px | 3 px | Rounded (radius 1) |
+    | Active (top fill segment) | 22 px | 5 px | Rounded |
+    | Empty | 4 px | 4 px | Square |
+
+    Filled segments render in `#a89a7e` (warm sépia); empty segments in `#c8b89a` (lighter sépia). When muted, filled segments switch to `#6e2a2a` (dark red). All width, height, and colour transitions animate at 260 ms OutCubic.
+
+    **Interaction:** hover within 65 px of the left edge to reveal the bar (slides in from x = −40, 280 ms OutCubic). Then:
+
+    - **Click or drag** anywhere on the bar to set volume.
+    - **Scroll** on the bar to change volume in 8 % steps.
+
+    The bar hides 400 ms after your cursor leaves the interaction zone.
+
+    **Backend:** volume is read every 500 ms via `pactl get-sink-volume @DEFAULT_SINK@` and `pactl get-sink-mute @DEFAULT_SINK@`. Changes are applied with `pactl set-sink-volume @DEFAULT_SINK@ <pct>%`. The bar is fully compatible with `pavucontrol` — both can run simultaneously.
+
+    A percentage label (`42%` or `MUTE`) floats above the top of the bar at 9 px Share Tech Mono.
+  </Accordion>
+
+  <Accordion title="Companions — Companions.qml">
+    The Companions widget sits in the bottom-right corner of every monitor. It displays an animated GIF sprite of one of three characters from the NieR universe, along with a speech bubble and a pomodoro spam bar.
+
+    **Characters:**
+
+    | Character | Accent colour | Sprite |
+    | --- | --- | --- |
+    | AMAZON | `#c87060` (red) | `assets/amazon.gif` |
+    | MAI SHIRANUI | `#c8a860` (gold) | `assets/mai.gif` |
+    | 2B // YoRHa | `#c8b89a` (sépia) | `assets/2b.gif` |
+
+    Switch between characters with the `‹` / `›` arrow buttons on either side of the sprite, or click the dot indicators below the name label.
+
+    **Speech bubble:** clicking the sprite cycles through each character's 8 idle lines displayed in a 86 px tall bubble above the sprite. The bubble auto-hides after 4 seconds.
+
+    **Spam reactions:** click the same character 7 times within 1 200 ms (cooldown 4 000 ms) to trigger a reaction. Each character has 4 unique reactions with matching sprite animations:
+
+    | Animation | Description |
+    | --- | --- |
+    | `angry` | 7-step horizontal shake |
+    | `love` | Scale pulse (1.0 → 1.18 → 1.05 → 1.12 → 1.0) |
+    | `bounce` | Double bounce scale |
+    | `glow` | Opacity flicker (1.0 → 0.3 → 1.0 → 0.5 → 1.0) |
+    | `spin` | Scale bump + horizontal swing |
+
+    Reaction bubbles stay visible for 5 500 ms. A row of 7 progress segments below the name (yellow → red as the click count rises) shows how close you are to triggering the next reaction.
+  </Accordion>
+
+</AccordionGroup>
+
+## IPC control
+
+Quickshell exposes widget methods over its IPC socket. The player is the only widget with published IPC targets in the current release:
+
+```bash IPC commands
+# Toggle player visibility
+qs ipc call player toggle
+
+# Show the player unconditionally
+qs ipc call player show
+
+# Hide the player unconditionally
+qs ipc call player hide
+```
+
+The menu, lockscreen, and wallpaper picker are triggered via named pipes rather than IPC:
+
+```bash Named-pipe triggers
+# Open/close app menu (fires on the active monitor)
+echo t >> /tmp/qs-menu
+
+# Toggle player visibility
+echo t >> /tmp/qs-toggle
+
+# Bring player to front / send to back
+echo t >> /tmp/qs-front
+```
+
+## Settings
+
+Global knobs for all widgets live in `settings/Settings.qml`. Edit the file directly — changes take effect after restarting Quickshell (`SUPER + R`).
+
+```qml settings/Settings.qml (key options)
+// Global UI scale multiplier (1.0 = default, 1.25 = 25% larger)
+readonly property real scale: 1
+
+// Player
+readonly property bool playerBackground:   true       // opaque dark background
+readonly property real playerPositionY:    0.39       // 39% from top of screen
+readonly property int  playerWidth:        s(320)     // 320 px at scale 1
+
+// Companions
+readonly property int  companionsSpriteSize: s(128)   // sprite size in px
+readonly property int  companionsMarginRight: s(20)   // distance from right edge
+
+// Animation durations (ms)
+readonly property int revealDuration: 460
+readonly property int hideDuration:   380
+```
+
+<Warning>
+`Settings.qml` and `Theme.qml` are managed files. Put values you want to survive updates in `~/.config/hypr/user.conf` (for Hyprland) or fork the Settings file locally. There is no user-override file for Quickshell settings in the current release.
+</Warning>

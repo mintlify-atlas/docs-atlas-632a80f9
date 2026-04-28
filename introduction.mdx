@@ -1,0 +1,76 @@
+---
+title: "Unit-3: NieR:Automata-Themed Arch Linux Desktop Rice"
+description: "A complete Hyprland + Quickshell + Waybar rice for Arch Linux with a NieR:Automata aesthetic — widgets, lockscreen, and wallpaper picker in one command."
+---
+
+Unit-3 is a fully configured Arch Linux desktop environment built around Hyprland, Quickshell, and Waybar. It ships every layer of a usable desktop — window manager, status bar, shell widgets, terminal, and visual theme — pre-wired together and installed by a single script. If you've spent hours stitching dotfiles together only to end up with mismatched configs and broken keybinds, Unit-3 gives you a coherent starting point you can personalise without touching the files that updates will overwrite.
+
+## What's included
+
+| Layer | Component | Notes |
+|---|---|---|
+| Window manager | Hyprland | Dwindle and master layouts, QWERTY keybinds |
+| Shell widgets | Quickshell (QML) | App menu, lockscreen, wallpaper picker, notifications, media player |
+| Status bar | Waybar | Pre-configured modules |
+| Terminal | Kitty | With JetBrains Mono and a NieR prompt via Starship |
+| Wallpaper daemon | awww | Managed by `awww-daemon`, picked with SUPER+P |
+| Theme | NieR:Automata-inspired | Custom video transitions, muted palette |
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="One-command install" icon="terminal">
+    A single `bash <(curl …)` call handles packages, configs, services, and shell setup. Two install modes let you choose between latest packages and pinned tested versions.
+  </Card>
+  <Card title="Safe personal overrides" icon="shield-check">
+    Your customisations live in `~/.config/hypr/user.conf` and `~/.bashrc.local`. Neither file is ever overwritten by updates, so you never lose your monitor layout or custom binds.
+  </Card>
+  <Card title="Full Quickshell widget suite" icon="layout-dashboard">
+    The Quickshell QML layer provides an app menu, a PAM-backed lockscreen, a wallpaper picker, desktop notifications, and a media player panel — all toggled with keyboard shortcuts.
+  </Card>
+  <Card title="Pinned versions for stability" icon="lock">
+    If a rolling-release update breaks something, re-run the installer with `--pinned` to install the exact package versions last tested by the maintainer (see `VERSIONS.md`).
+  </Card>
+</CardGroup>
+
+## Architecture overview
+
+Three independent programs compose the visual stack, each responsible for a distinct layer:
+
+**Hyprland** is the Wayland compositor and window manager. It owns the display, draws window borders, runs animations, and dispatches every keybind. All Unit-3 keybinds are defined in `~/.config/hypr/hyprland.conf`; your additions go in `~/.config/hypr/user.conf`, which Hyprland sources at the end of its config.
+
+**Quickshell** is a QML-based shell toolkit that renders floating panels directly on the Wayland layer above normal windows. Unit-3 uses it for the application menu (toggled by tapping SUPER), the lockscreen (driven by PAM via `pamtester`), the wallpaper picker, and the media player overlay. Quickshell starts with the session via `exec-once = env QT_MEDIA_BACKEND=ffmpeg qs` and communicates with Hyprland through named pipes in `/tmp/`.
+
+**Waybar** is the status bar. It runs as a separate process (`exec-once = /usr/bin/waybar`) and reads its own config from `~/.config/waybar/`. It is entirely independent of Quickshell — you can customise or replace it without touching the widget layer.
+
+**awww** is the wallpaper daemon (`awww-daemon`). It stores and transitions wallpapers; the Quickshell wallpaper picker script (`~/.config/quickshell/wallpaper.sh`) tells it which image to display.
+
+## Compatibility
+
+<Note>
+  Unit-3 is designed exclusively for **Arch Linux** and its derivatives. The installer uses `pacman` and `yay`/`paru` to manage packages and will exit immediately on any other distribution.
+</Note>
+
+Arch Linux runs a rolling release — there is no fixed version. The table below lists the component versions last tested by the maintainer (2026-04-25). If your system has newer versions and something breaks, use the `--pinned` install mode to fall back to these exact builds.
+
+| Component | Tested version |
+|---|---|
+| Arch Linux | rolling |
+| Hyprland | 0.54.3-2 |
+| Hyprlock | 0.9.5-1 |
+| Hypridle | 0.1.7-8 |
+| Waybar | 0.15.0-2 |
+| Kitty | 0.46.2-1 |
+| Quickshell (git) | 0.2.0.r136.gfb08ece-1 |
+| awww (AUR) | 0.12.0-1 |
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Install Unit-3" icon="download" href="/installation">
+    Run the installer, choose your options, and have a working desktop in minutes.
+  </Card>
+  <Card title="First steps after login" icon="play" href="/first-steps">
+    Learn what auto-starts, master the essential keybinds, and pick your first wallpaper.
+  </Card>
+</CardGroup>

@@ -1,0 +1,236 @@
+---
+title: "Complete package list installed by Unit-3 (pacman + AUR)"
+description: "Complete list of the 36 pacman and 3 AUR packages the Unit-3 installer pulls in, grouped by role, with notes on --latest vs --pinned install modes."
+---
+
+Unit-3 installs **36 packages** in total: 33 from the official Arch repositories via `pacman` and 3 from the AUR. The installer reads two plain-text manifests — `packages/pacman.txt` and `packages/aur.txt` — and passes them directly to `pacman` or your AUR helper (`yay` / `paru`). You can inspect or edit these files before running the installer if you want to skip anything you already have.
+
+## Official repository packages (pacman)
+
+The following packages are sourced from Arch's official repositories. Comments in `pacman.txt` are preserved here as section headers.
+
+### Window manager + lockscreen + idle
+
+| Package | Purpose |
+|---|---|
+| `hyprland` | Wayland compositor (tiling, animations, keybinds) |
+| `hyprlock` | GPU-accelerated lockscreen |
+| `hypridle` | Idle daemon that triggers lock/sleep on inactivity |
+| `xdg-desktop-portal-hyprland` | XDG portal backend for screenshots, screen-share |
+
+### Bar
+
+| Package | Purpose |
+|---|---|
+| `waybar` | Highly customisable status bar |
+
+### Quickshell runtime dependencies
+
+| Package | Purpose |
+|---|---|
+| `qt5-wayland` | Qt 5 Wayland platform plugin |
+| `qt6-wayland` | Qt 6 Wayland platform plugin |
+| `qt6-multimedia-ffmpeg` | FFmpeg backend for Qt6 Multimedia (pixel-wave videos) |
+| `gtk4-layer-shell` | GTK4 layer-shell support used by Quickshell widgets |
+
+### Terminal
+
+| Package | Purpose |
+|---|---|
+| `figlet` | ASCII-art text renderer (used by `nier-welcome.sh`) |
+| `kitty` | GPU-accelerated terminal emulator |
+
+### Audio
+
+| Package | Purpose |
+|---|---|
+| `pipewire` | Low-latency audio/video router |
+| `pipewire-alsa` | ALSA compatibility layer for PipeWire |
+| `pipewire-pulse` | PulseAudio compatibility layer for PipeWire |
+| `wireplumber` | PipeWire session manager |
+| `pavucontrol` | GUI volume control for PipeWire/PulseAudio |
+| `playerctl` | CLI media player controller (MPRIS) |
+
+### Notifications + polkit
+
+| Package | Purpose |
+|---|---|
+| `polkit-kde-agent` | Polkit authentication agent (graphical sudo prompts) |
+
+### Screenshots, brightness, clipboard
+
+| Package | Purpose |
+|---|---|
+| `brightnessctl` | Backlight brightness control without root |
+| `grim` | Wayland screenshot grabber |
+| `slurp` | Interactive region/monitor selector for Wayland |
+| `satty` | Screenshot annotation tool |
+| `hyprshot` | Hyprland-aware screenshot utility |
+| `wl-clipboard` | `wl-copy` / `wl-paste` for the Wayland clipboard |
+
+### Auto-mount removable media
+
+| Package | Purpose |
+|---|---|
+| `udiskie` | Automounter daemon with tray icon |
+| `udisks2` | D-Bus service for disk management |
+
+### Network
+
+| Package | Purpose |
+|---|---|
+| `networkmanager` | Network connection management daemon |
+
+### Fonts
+
+| Package | Purpose |
+|---|---|
+| `ttf-jetbrains-mono` | Primary monospace font used in the terminal and bar |
+| `noto-fonts` | Broad Latin/Cyrillic/Greek coverage |
+| `noto-fonts-cjk` | CJK (Chinese/Japanese/Korean) glyphs |
+| `noto-fonts-emoji` | Colour emoji support |
+
+### Shell + prompt
+
+| Package | Purpose |
+|---|---|
+| `fish` | User-friendly interactive shell |
+| `starship` | Cross-shell prompt (configured for the NieR aesthetic) |
+
+### Python dependencies
+
+These are used by `gen-lockbg.py` and `pixel_wave.py` to render the sepia pixel-wave lockscreen assets.
+
+| Package | Purpose |
+|---|---|
+| `python-cairo` | Cairo 2D graphics bindings for Python |
+| `python-numpy` | Numerical arrays (pixel buffer computation) |
+| `python-pillow` | Image I/O and drawing (PNG export) |
+
+### XDG
+
+| Package | Purpose |
+|---|---|
+| `xdg-user-dirs` | Creates standard user directories (`~/Pictures`, `~/Downloads`, …) |
+| `xdg-utils` | Desktop integration helpers (`xdg-open`, MIME associations) |
+
+---
+
+## AUR packages
+
+These three packages come from the Arch User Repository and are installed by your AUR helper after it is bootstrapped by the installer.
+
+<CardGroup cols={3}>
+  <Card title="quickshell-git" icon="code">
+    The Quickshell Wayland shell framework. The `-git` variant is required because Unit-3 uses APIs not yet in a stable release.
+  </Card>
+  <Card title="awww" icon="image">
+    Animated wallpaper daemon. Plays the pixel-wave MP4 as your desktop background via `awww img`.
+  </Card>
+  <Card title="pamtester" icon="lock">
+    PAM password verifier used by the Quickshell lockscreen to authenticate unlock attempts.
+  </Card>
+</CardGroup>
+
+<Note>
+  `yay` (or `paru` if you already have it) is bootstrapped automatically by the installer. You do not need to install it yourself beforehand.
+</Note>
+
+---
+
+## Install modes: `--latest` vs `--pinned`
+
+The installer supports two modes, selectable at runtime:
+
+<CodeGroup>
+```bash Latest (default)
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh)
+# or explicitly:
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh) --latest
+```
+
+```bash Pinned
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh) --pinned
+```
+</CodeGroup>
+
+| Mode | What happens |
+|---|---|
+| `--latest` | `pacman -S --needed` installs the current version of every package. Best for new installs on an up-to-date system. |
+| `--pinned` | The installer fetches exact `.pkg.tar.zst` archives from the [Arch Linux Archive](https://archive.archlinux.org) using `pacman -U`. Use this if a newer package version broke something. |
+
+<Warning>
+  AUR packages (`quickshell-git`, `awww`, `pamtester`) **cannot be reliably pinned** via the Arch Archive because AUR packages are not mirrored there. In `--pinned` mode the installer falls back to the latest AUR versions automatically.
+</Warning>
+
+---
+
+## Raw `pacman.txt`
+
+The exact file the installer reads — one package per line, blank lines and `#` comments ignored:
+
+```text
+# ─── Window manager + lockscreen + idle ────────────────
+hyprland
+hyprlock
+hypridle
+xdg-desktop-portal-hyprland
+
+# ─── Bar (Waybar) ──────────────────────────────────────
+waybar
+
+# ─── Quickshell runtime dependencies ───────────────────
+qt5-wayland
+qt6-wayland
+qt6-multimedia-ffmpeg
+gtk4-layer-shell
+
+# ─── Terminal ──────────────────────────────────────────
+figlet
+kitty
+
+# ─── Audio ─────────────────────────────────────────────
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+pavucontrol
+playerctl
+
+# ─── Notifications + polkit ────────────────────────────
+polkit-kde-agent
+
+# ─── Screenshots, brightness, clipboard ────────────────
+brightnessctl
+grim
+slurp
+satty
+hyprshot
+wl-clipboard
+
+# ─── Auto-mount removable media ────────────────────────
+udiskie
+udisks2
+
+# ─── Network ───────────────────────────────────────────
+networkmanager
+
+# ─── Fonts ─────────────────────────────────────────────
+ttf-jetbrains-mono
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+
+# ─── Shell + prompt ────────────────────────────────────
+fish
+starship
+
+# ─── Python deps used by gen-lockbg.py / pixel-wave ────
+python-cairo
+python-numpy
+python-pillow
+
+# ─── XDG ───────────────────────────────────────────────
+xdg-user-dirs
+xdg-utils
+```

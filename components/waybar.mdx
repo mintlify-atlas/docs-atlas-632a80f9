@@ -1,0 +1,242 @@
+---
+title: "Waybar status bar modules and NieR theme in Unit-3"
+description: "Waybar sits at the top of every screen in Unit-3, showing workspaces, window title, a Japanese ticker, system stats, volume, clock, and a power button."
+---
+
+Waybar occupies a 28 px strip at the top of the screen, rendered at the `top` layer so it sits above all tiled windows. It uses the Share Tech Mono typeface and the same sépia-on-near-black palette as the rest of Unit-3 (`rgba(11, 10, 9, 0.92)` background, `#c8b89a` foreground). The bar is split into three zones: workspace navigation and window title on the left, a scrolling Japanese ticker in the centre, and system information on the right.
+
+## Module layout
+
+```jsonc config.jsonc
+{
+  "layer":    "top",
+  "position": "top",
+  "height":   28,
+  "spacing":  0,
+
+  "modules-left":   ["hyprland/workspaces", "hyprland/window"],
+  "modules-center": ["custom/ticker"],
+  "modules-right":  [
+    "custom/pomodoro",
+    "cpu",
+    "memory",
+    "network",
+    "pulseaudio",
+    "clock",
+    "custom/power"
+  ]
+}
+```
+
+## Module reference
+
+<AccordionGroup>
+
+  <Accordion title="hyprland/workspaces">
+    Displays numbered workspace buttons. The active workspace gets a full-brightness label and a 2 px bottom border; inactive workspaces are dimmed to 30 % opacity.
+
+    ```jsonc config.jsonc
+    "hyprland/workspaces": {
+      "format":   "{id}",
+      "on-click": "activate"
+    }
+    ```
+
+    ```css style.css
+    #workspaces button {
+      padding:       0 8px;
+      color:         rgba(200, 184, 154, 0.3);
+      border-bottom: 2px solid transparent;
+      transition:    all 0.15s;
+    }
+
+    #workspaces button.active {
+      color:         #c8b89a;
+      border-bottom: 2px solid #c8b89a;
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="hyprland/window">
+    Shows the focused window's title, prefixed with `// ` to match the NieR terminal aesthetic. Titles longer than 40 characters are truncated. The label renders at 40 % opacity to keep it visually subordinate to the workspace indicators.
+
+    ```jsonc config.jsonc
+    "hyprland/window": {
+      "format":     "// {title}",
+      "max-length": 40
+    }
+    ```
+
+    ```css style.css
+    #window {
+      color:          rgba(200, 184, 154, 0.4);
+      padding:        0 12px;
+      letter-spacing: 1px;
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="custom/ticker">
+    A static Japanese + Latin status string centred in the bar. The interval is 60 seconds — effectively static since the text never changes at runtime. It renders at 20 % opacity and 9 px font size so it reads as ambient decoration rather than an information source.
+
+    ```jsonc config.jsonc
+    "custom/ticker": {
+      "exec":     "echo '接続中 // SCANNING // データ処理 // SYS:ACTIVE // NR-2B@ARCH // 全システム正常 // 起動完了 //'",
+      "interval": 60,
+      "format":   "{}"
+    }
+    ```
+
+    ```css style.css
+    #custom-ticker {
+      color:          rgba(200, 184, 154, 0.2);
+      letter-spacing: 2px;
+      font-size:      9px;
+    }
+    ```
+
+    To change the ticker text, edit the `exec` value in `config.jsonc` directly and reload Waybar (`killall waybar && /usr/bin/waybar &`).
+  </Accordion>
+
+  <Accordion title="custom/pomodoro">
+    A countdown timer powered by `~/.config/waybar/scripts/pomodoro.sh`. The script reads state from `/tmp/pomodoro_state` and outputs `POMO MM:SS` while running, or `POMO --:--` when stopped. The module polls every 1 second.
+
+    ```jsonc config.jsonc
+    "custom/pomodoro": {
+      "exec":     "~/.config/waybar/scripts/pomodoro.sh",
+      "interval": 1,
+      "format":   "{}",
+      "on-click": "~/.config/waybar/scripts/pomodoro_toggle.sh"
+    }
+    ```
+
+    Click the module to start or stop the timer via `pomodoro_toggle.sh`. The Companions widget reacts to active pomodoro sessions with contextual idle lines.
+  </Accordion>
+
+  <Accordion title="cpu">
+    CPU usage percentage, updated every 3 seconds. Renders in `#c87060` (accent red) to draw attention when the value rises.
+
+    ```jsonc config.jsonc
+    "cpu": {
+      "format":   "CPU {usage}%",
+      "interval": 3
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="memory">
+    RAM usage as a percentage of total memory, updated every 3 seconds. Renders in `#6090c8` (accent blue).
+
+    ```jsonc config.jsonc
+    "memory": {
+      "format":   "MEM {percentage}%",
+      "interval": 3
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="network">
+    Shows the active network interface. Formats differ by connection type; the tooltip shows the IP address.
+
+    ```jsonc config.jsonc
+    "network": {
+      "format-wifi":        "NET {essid}",
+      "format-ethernet":    "ETH {ifname}",
+      "format-disconnected": "NET --",
+      "tooltip-format":     "{ipaddr}"
+    }
+    ```
+
+    Renders in `#60a880` (accent green).
+  </Accordion>
+
+  <Accordion title="pulseaudio">
+    Default sink volume via PulseAudio. Shows `VOL --` when muted. Click the module to open `pavucontrol`. Renders in `#c8a860` (accent gold).
+
+    ```jsonc config.jsonc
+    "pulseaudio": {
+      "format":       "VOL {volume}%",
+      "format-muted": "VOL --",
+      "on-click":     "pavucontrol"
+    }
+    ```
+
+    <Tip>
+    The Quickshell Volume Bar widget on the left edge of the screen is an alternative way to change volume without opening pavucontrol. Both interact with the same PulseAudio default sink.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="clock">
+    Shows time in `HH:MM` format. Left-click toggles the alternative format (`YYYY/MM/DD`). The tooltip shows the full weekday, day, month, and year.
+
+    ```jsonc config.jsonc
+    "clock": {
+      "format":         "{:%H:%M}",
+      "format-alt":     "{:%Y/%m/%d}",
+      "tooltip-format": "{:%A %d %B %Y}"
+    }
+    ```
+
+    The clock renders in full `#c8b89a` at 2 px letter-spacing — the only right-side module at full brightness.
+  </Accordion>
+
+  <Accordion title="custom/power">
+    A single power symbol (`⏻`) that calls `hyprctl dispatch exit` to terminate the Hyprland session. It renders at 50 % opacity and brightens to `#c87060` on hover with a faint red background.
+
+    ```jsonc config.jsonc
+    "custom/power": {
+      "format":   "⏻",
+      "on-click": "hyprctl dispatch exit"
+    }
+    ```
+
+    ```css style.css
+    #custom-power:hover {
+      color:      #c87060;
+      background: rgba(200, 96, 96, 0.08);
+    }
+    ```
+  </Accordion>
+
+</AccordionGroup>
+
+## Styling overview
+
+All right-side modules share a base style: `padding: 0 10px`, 50 % opacity text, and a subtle 1 px left separator.
+
+```css style.css (shared right-side style)
+#cpu,
+#memory,
+#network,
+#pulseaudio,
+#clock,
+#custom-pomodoro,
+#custom-power {
+  padding:     0 10px;
+  color:       rgba(200, 184, 154, 0.5);
+  border-left: 1px solid rgba(200, 184, 154, 0.08);
+  letter-spacing: 1px;
+}
+```
+
+Each module then overrides its own `color` with one of the four accent colours defined in `Theme.qml`:
+
+| Module | CSS colour | Theme key |
+| --- | --- | --- |
+| cpu | `#c87060` | `a1` — red |
+| memory | `#6090c8` | `a3` — blue |
+| network | `#60a880` | `a2` — green |
+| pulseaudio | `#c8a860` | `a4` — gold |
+| clock | `#c8b89a` | `fg` — sépia |
+
+## Reloading Waybar
+
+<Note>
+There is no user-override file for Waybar — unlike `hyprland.conf`, which sources `user.conf`, you edit `config.jsonc` and `style.css` directly. Reload after any change:
+
+```bash
+killall waybar && /usr/bin/waybar &
+```
+
+Or log out and back in to have `exec-once = /usr/bin/waybar` restart it cleanly.
+</Note>

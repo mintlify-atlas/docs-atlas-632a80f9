@@ -1,0 +1,347 @@
+---
+title: "Shell and Python scripts shipped with Unit-3 (reference)"
+description: "Location, purpose, arguments, and usage examples for every script shipped with Unit-3: pixel_wave.py, lock.sh, wallpaper.sh, wave-check.sh, and Waybar timers."
+---
+
+Unit-3 ships several shell and Python scripts that handle lockscreen rendering, wallpaper management, the app launcher, the Pomodoro timer, and startup checks. The installer automatically marks all `.sh` and `.py` files under `~/.config/hypr/`, `~/.config/quickshell/`, and `~/.config/waybar/` as executable. You can call any of these scripts directly from a terminal or bind them to Hyprland keybinds in `~/.config/hypr/user.conf`.
+
+<AccordionGroup>
+
+<Accordion title="pixel_wave.py — pixel-wave reveal video generator">
+
+**Location:** `~/.config/quickshell/pixel_wave.py`
+
+This script generates the `wave_reveal.mp4` video used by the Quickshell lockscreen. It simulates a grid of sepia-coloured 7 × 7 px pixels that appear in a wave expanding outward from the centre of the screen, with a spring-physics lift effect as the wave front passes each pixel. Frames are piped directly to `ffmpeg` to produce an H.264 MP4.
+
+**Dependencies:** `python-numpy`, `python-pillow`, `ffmpeg`
+
+### Arguments
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `-w` / `--width` | `int` | `1920` | Output width in pixels |
+| `-H` / `--height` | `int` | `1080` | Output height in pixels |
+| `--fps` | `int` | `60` | Frames per second |
+| `-d` / `--duration` | `float` | `2.5` | Duration of the reveal animation in seconds |
+| `-o` / `--output` | `Path` | `~/.config/quickshell/videos/wave.mp4` | Output `.mp4` file path |
+| `-q` / `--quality` | `low\|medium\|high` | `high` | ffmpeg encoding quality (`high` = CRF 16, `medium` = CRF 20, `low` = CRF 26) |
+
+<Note>
+  Width and height should ideally be multiples of 8 (the grid step size). If they are not, the pixel grid will be slightly off-centre — the script warns you but continues anyway.
+</Note>
+
+### Usage examples
+
+```bash
+# Default: 1920×1080 @ 60 fps, 2.5 s → ~/.config/quickshell/videos/wave.mp4
+python pixel_wave.py
+
+# 1440p resolution
+python pixel_wave.py -w 2560 -H 1440
+
+# 30 fps, 3.5 s duration
+python pixel_wave.py -d 3.5 --fps 30
+
+# Medium quality, custom output path
+python pixel_wave.py -q medium -o boot.mp4
+```
+
+</Accordion>
+
+<Accordion title="pixel-wave-close-video.py — pixel-wave hide video generator">
+
+**Location:** `~/.config/quickshell/pixel-wave-close-video.py`
+
+The companion to `pixel_wave.py`. While the reveal script starts from a dark screen and fills it with sepia pixels, this script starts from a fully filled sepia grid and erases pixels outward from the centre — the "hide" phase of the lockscreen transition. It produces `wave_close.mp4` (or `wave_hide.mp4` as referenced by `wave-check.sh`).
+
+**Dependencies:** `python-numpy`, `python-pillow`, `ffmpeg`
+
+### Arguments
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `-w` / `--width` | `int` | `1920` | Output width in pixels |
+| `-H` / `--height` | `int` | `1080` | Output height in pixels |
+| `--fps` | `int` | `60` | Frames per second |
+| `-d` / `--duration` | `float` | `1.8` | Duration of the hide animation in seconds |
+| `--hold` | `int` | `0` | Number of fully-filled frames to prepend before the wave starts |
+| `-o` / `--output` | `Path` | `~/.config/quickshell/videos/wave_close.mp4` | Output `.mp4` file path |
+| `-q` / `--quality` | `low\|medium\|high` | `high` | ffmpeg encoding quality |
+
+### Usage examples
+
+```bash
+# Default: 1920×1080 @ 60 fps, 1.8 s → ~/.config/quickshell/videos/wave_close.mp4
+python pixel-wave-close-video.py
+
+# 1440p resolution
+python pixel-wave-close-video.py -w 2560 -H 1440
+
+# 2.2 s duration, hold 20 frames before the wave begins
+python pixel-wave-close-video.py -d 2.2 --hold 20
+
+# Medium quality, custom filename
+python pixel-wave-close-video.py -q medium -o logout.mp4
+```
+
+</Accordion>
+
+<Accordion title="gen-lockbg.py — lockscreen background image generator">
+
+**Location:** `~/.config/hypr/gen-lockbg.py`
+
+Generates `~/.config/hypr/lockbg.png`, the static background image displayed by `hyprlock`. It renders the same 7 × 7 px sepia pixel grid as the wave scripts, but in its fully-revealed state — every pixel has a random luminosity between 78 % and 92 %, with a subtle radial gradient that makes pixels near the centre slightly brighter than those at the edges. The random seed is fixed at 42 to ensure the background always looks identical to the final frame of the reveal video.
+
+**Dependencies:** `python-cairo` (optional fallback), `python-pillow`
+
+### Usage
+
+The script accepts an optional output path as its first positional argument. `lock.sh` calls it like this:
+
+```bash
+python3 ~/.config/hypr/gen-lockbg.py ~/.config/hypr/lockbg.png
+```
+
+If `python-pillow` is not available, the script exits silently with code 0 so that `lock.sh` can still proceed to launch `hyprlock`.
+
+```bash
+# Write to default path
+python3 gen-lockbg.py /tmp/lockbg.png
+
+# Write to hyprlock's expected location
+python3 ~/.config/hypr/gen-lockbg.py ~/.config/hypr/lockbg.png
+```
+
+</Accordion>
+
+<Accordion title="lock.sh — launch the Quickshell lockscreen">
+
+**Location:** `~/.config/quickshell/lock.sh`
+
+Starts the Quickshell lockscreen (`lockscreen.qml`) as a floating Quickshell process. Before launching, it checks whether the lockscreen is already running (via `pgrep`) and exits immediately if so.
+
+**Called by:**
+- Hyprland keybind: `bindr = SUPER, L, exec, ~/.config/quickshell/lock.sh`
+- `exec-once = ~/.config/quickshell/lock.sh` at session start
+
+A separate `~/.config/hypr/lock.sh` exists as an alternative that calls `hyprlock` directly (with the pixel-wave PNG background generated by `gen-lockbg.py`), but the active session uses the Quickshell version.
+
+```bash ~/.config/quickshell/lock.sh
+#!/bin/bash
+pgrep -f "lockscreen.qml" && exit 0
+QT_MEDIA_BACKEND=ffmpeg qs -p ~/.config/quickshell/widgets/lockscreen.qml
+```
+
+The `QT_MEDIA_BACKEND=ffmpeg` variable ensures the pixel-wave transition videos inside the lockscreen decode via the FFmpeg backend.
+
+The companion script `~/.config/hypr/lock.sh` provides a `hyprlock`-based alternative that renders a static pixel-wave PNG (generated by `gen-lockbg.py`) as the background instead:
+
+```bash ~/.config/hypr/lock.sh
+#!/bin/bash
+BG="$HOME/.config/hypr/lockbg.png"
+SCRIPT="$HOME/.config/hypr/gen-lockbg.py"
+
+if command -v python3 &>/dev/null && [ -f "$SCRIPT" ]; then
+    python3 "$SCRIPT" "$BG" &
+    sleep 0.15
+fi
+
+exec hyprlock
+```
+
+</Accordion>
+
+<Accordion title="wallpaper.sh — open the wallpaper picker">
+
+**Location:** `~/.config/quickshell/wallpaper.sh`
+
+Opens the Quickshell `WallpaperPicker.qml` widget. Before launching it checks whether the picker is already running (via `pgrep`) and exits immediately if so, preventing duplicate windows.
+
+**Called by:** Hyprland keybind `SUPER+P`
+
+```bash
+#!/bin/bash
+pgrep -f "WallpaperPicker.qml" && exit 0
+QT_MEDIA_BACKEND=ffmpeg qs -p ~/.config/quickshell/widgets/WallpaperPicker.qml
+```
+
+The `QT_MEDIA_BACKEND=ffmpeg` environment variable is required so that Qt6 Multimedia uses the ffmpeg backend to play the pixel-wave preview videos inside the picker.
+
+</Accordion>
+
+<Accordion title="setwallpaper.sh — apply a wallpaper">
+
+**Location:** `~/.config/quickshell/setwallpaper.sh`
+
+Applies a wallpaper image to one or all monitors using the `awww` animated wallpaper daemon.
+
+**Called by:** `WallpaperPicker.qml` when you confirm a selection
+
+### Arguments
+
+| Position | Name | Description |
+|---|---|---|
+| `$1` | `<path>` | Absolute path to the image file |
+| `$2` | `<monitor\|both>` | Target monitor name (e.g. `DP-1`) or `both` for all outputs |
+
+```bash
+# Apply to all monitors
+setwallpaper.sh ~/Pictures/wallpapers/city.png both
+
+# Apply to a specific monitor
+setwallpaper.sh ~/Pictures/wallpapers/city.png DP-1
+```
+
+If the path is empty or the file does not exist, the script prints usage and exits with code 1.
+
+</Accordion>
+
+<Accordion title="active-monitor.sh — detect the focused monitor">
+
+**Location:** `~/.config/quickshell/active-monitor.sh`
+
+Prints the name of the monitor that currently has Hyprland focus (i.e., the one containing the active window or the cursor).
+
+**Called by:** `shell.qml` to determine which monitor to open the app menu on
+
+```bash
+#!/bin/sh
+hyprctl monitors 2>/dev/null | awk '/^Monitor /{name=$2} /focused: yes/{print name; exit}'
+```
+
+The script queries `hyprctl monitors`, scans for the `focused: yes` field, and prints the monitor name that appeared on the preceding `Monitor` line. Output is a single string such as `DP-1` or `eDP-1`.
+
+</Accordion>
+
+<Accordion title="list-apps.sh — enumerate installed applications">
+
+**Location:** `~/.config/quickshell/list-apps.sh`
+
+Scans all `.desktop` files in `/usr/share/applications/` and `~/.local/share/applications/` and outputs one pipe-delimited line per application.
+
+**Called by:** `Menu.qml` to populate the app launcher grid
+
+### Output format
+
+Each line is: `name|desktop-id|categories|exec`
+
+| Field | Source key | Notes |
+|---|---|---|
+| `name` | `Name=` | Human-readable application name |
+| `desktop-id` | filename (minus `.desktop`) | Used to launch the app |
+| `categories` | `Categories=` | Semicolon-separated XDG categories |
+| `exec` | `Exec=` | Launch command (with `%f`/`%u`/etc. placeholders stripped) |
+
+Entries where `NoDisplay=true` or `Hidden=true` are silently skipped, as are entries with an empty `Name` or `Exec`. The output is sorted and deduplicated with `sort -u`.
+
+```bash
+# Sample output
+Kitty|kitty|System;TerminalEmulator;|kitty
+Firefox|firefox|Network;WebBrowser;|/usr/lib/firefox/firefox
+```
+
+</Accordion>
+
+<Accordion title="wave-check.sh — ensure wave videos exist at startup">
+
+**Location:** `~/.config/quickshell/wave-check.sh`
+
+Runs at Hyprland startup (via `exec-once`) and checks whether both pixel-wave videos are present. If either is missing, it calls the appropriate Python generator and blocks until the file is created. All output is timestamped and written to `~/.cache/quickshell/wave-check.log`.
+
+**Registered in `hyprland.conf` as:**
+```text
+exec-once = ~/.config/quickshell/wave-check.sh
+```
+
+### Checked files
+
+| File | Generated by |
+|---|---|
+| `~/.config/quickshell/videos/wave_reveal.mp4` | `pixel_wave.py` |
+| `~/.config/quickshell/videos/wave_hide.mp4` | `pixel-wave-close-video.py` |
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Both videos present (or successfully generated) |
+| `1` | One or both generator scripts are missing from disk |
+| `2` | `wave_reveal.mp4` failed to generate |
+| `3` | `wave_hide.mp4` failed to generate |
+
+<Tip>
+  If the lockscreen shows a black screen instead of the pixel wave, check `~/.cache/quickshell/wave-check.log` first — it will tell you whether video generation failed and why.
+</Tip>
+
+</Accordion>
+
+<Accordion title="nier-welcome.sh — NieR-themed terminal welcome banner">
+
+**Location:** `~/.config/quickshell/nier-welcome.sh`
+
+Prints a NieR:Automata-themed welcome banner to the terminal when you open a new shell. It uses `figlet` to render "Unit - 3" in ASCII art with the `slant` font, then shows your username, hostname, kernel version, and current time — all coloured in the sepia/dark palette of the rice.
+
+**Called by:** `~/.bashrc` (installed by the Unit-3 installer if you opted in)
+
+```bash
+# Sample output (colours omitted in plain text)
+    _   __      _ __      _____
+   / | / /     (_) /_    |__  /
+  /  |/ /__   / / __/      / /
+ / /|  / _ \ / / /_       / /__
+/_/ |_/_/ /_/_/\__/      /____/
+
+    ─────────────────────────────────────
+    node  youruser@yourhostname
+    kern  6.12.1
+    time  21:34:07  2026 · 04 · 28
+    ─────────────────────────────────────
+    ヨルハ二号B型  ·  glory to mankind
+    ─────────────────────────────────────
+```
+
+</Accordion>
+
+<Accordion title="Waybar scripts — Pomodoro timer">
+
+**Location:** `~/.config/waybar/scripts/`
+
+Two scripts implement a simple Pomodoro timer displayed in the Waybar status bar. State is stored in `/tmp/pomodoro_state` as a plain shell-sourceable file (`RUNNING`, `START_TIME`, `DURATION`).
+
+---
+
+### pomodoro.sh — read and display timer state
+
+Reads `/tmp/pomodoro_state` and prints the remaining time in `POMO MM:SS` format. If the state file does not exist or `RUNNING` is `false`, it prints `POMO --:--`. Waybar polls this script on a configurable interval to update the label.
+
+```bash
+# Possible outputs:
+POMO 24:59   # timer running, 24 minutes 59 seconds left
+POMO 00:00   # session expired
+POMO --:--   # timer stopped or not yet started
+```
+
+The default session duration is **1500 seconds (25 minutes)**.
+
+---
+
+### pomodoro_toggle.sh — start or pause the timer
+
+Toggles the Pomodoro timer. Waybar calls this script when you click the Pomodoro widget.
+
+- **First click (no state file):** Creates `/tmp/pomodoro_state` with `RUNNING=true`, records the current Unix timestamp as `START_TIME`, and sets `DURATION=1500`.
+- **Click while running:** Sets `RUNNING=false` (pauses display; does not reset the clock).
+- **Click while paused:** Sets `RUNNING=true` and resets `START_TIME` to now, effectively restarting a fresh 25-minute session.
+
+```bash
+# Manually trigger from the terminal
+~/.config/waybar/scripts/pomodoro_toggle.sh
+```
+
+<Note>
+  Pausing does not freeze the elapsed time — it simply stops the display from counting down. Resuming always starts a fresh 25-minute session from the current time.
+</Note>
+
+</Accordion>
+
+</AccordionGroup>

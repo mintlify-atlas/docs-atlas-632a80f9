@@ -1,0 +1,81 @@
+{
+  "projectType": "general",
+  "projectName": "Unit-3",
+  "projectDescription": "A NieR:Automata-themed desktop rice for Arch Linux combining Hyprland, Quickshell QML widgets, and Waybar into a cohesive sepia-toned aesthetic.",
+  "theme": "aspen",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "first-steps"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "components/hyprland",
+              "components/quickshell-widgets",
+              "components/waybar",
+              "components/terminal"
+            ]
+          },
+          {
+            "group": "Customization",
+            "pages": [
+              "customization/user-overrides",
+              "customization/theme",
+              "customization/settings",
+              "customization/keybinds"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/wallpapers",
+              "guides/multi-monitor",
+              "guides/updating",
+              "guides/troubleshooting"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/packages",
+              "reference/pinned-versions",
+              "reference/scripts"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "One-command installer with interactive setup prompts",
+    "NieR:Automata-inspired sepia color palette and pixel-wave transitions",
+    "Quickshell QML widgets: app menu, media player, lockscreen, wallpaper picker, notifications, companions",
+    "Waybar status bar with NieR-themed ticker and Pomodoro timer",
+    "Hyprland window manager with custom animations (niercurve bezier)",
+    "Safe update model: user.conf and .bashrc.local are never overwritten",
+    "Pinned-version support for stable installs via Arch Archive",
+    "Pixel wave video generator for lockscreen transitions (Python/ffmpeg)"
+  ],
+  "publicApiSurface": [
+    "install.sh --latest / --pinned",
+    "~/.config/hypr/user.conf (personal Hyprland overrides)",
+    "~/.bashrc.local (personal shell overrides)",
+    "Settings.qml (scale, playerBackground, playerPositionY, playerWidth, companionsMarginRight, waybarHeight)",
+    "Theme.qml (bg, fg, a1-a4 accent colors, mono font, animation durations)",
+    "qs ipc call player toggle / show / hide",
+    "pixel_wave.py -w WIDTH -H HEIGHT --fps FPS -d DURATION -o OUTPUT -q QUALITY",
+    "SUPER keybind suite (menu, lockscreen, player, wallpaper picker, workspaces)"
+  ]
+}

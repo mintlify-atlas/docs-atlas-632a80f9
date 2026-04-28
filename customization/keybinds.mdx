@@ -1,0 +1,149 @@
+---
+title: "Unit-3 keybind reference: all Hyprland shortcuts mapped"
+description: "Every keybind in Unit-3's hyprland.conf by category: app launchers, Quickshell controls, window management, workspaces, audio, brightness, and screenshots."
+---
+
+Unit-3 ships a carefully chosen set of Hyprland keybinds that keep the most common actions reachable with one hand on the keyboard. The bindings are defined in `~/.config/hypr/hyprland.conf`. You should never edit that file directly — add your own binds in `~/.config/hypr/user.conf` instead (see [User overrides](/customization/user-overrides)).
+
+---
+
+## Application launchers
+
+| Keybind | Action |
+|---------|--------|
+| `SUPER` (tap and release) | Open / close the application menu |
+| `SUPER+T` | Open Kitty terminal |
+| `SUPER+M` | Toggle Spotify (opens it, or shows/hides its special workspace) |
+| `SUPER+P` | Open the wallpaper picker |
+| `SUPER+R` | Restart Quickshell (`pkill qs`) |
+
+The application menu uses a `bindr` (bind on release) so that holding `SUPER` for other shortcuts does not accidentally open the menu.
+
+---
+
+## Quickshell controls
+
+| Keybind | Action |
+|---------|--------|
+| `SUPER+L` | Lock the screen |
+| `SUPER+Return` | Toggle the media player widget (show / hide) |
+| `SUPER+SHIFT+Return` | Bring the media player to the front or send it to the back |
+
+---
+
+## Window management
+
+| Keybind | Action |
+|---------|--------|
+| `SUPER+Q` | Close the active window |
+| `SUPER+F` | Toggle fullscreen (mode 0 — fills the monitor) |
+| `SUPER+D` | Toggle fullscreen (mode 1 — fills the container) |
+| `SUPER+V` | Toggle floating for the active window |
+| `SUPER+W` | Switch to master layout |
+| `SUPER+SHIFT+W` | Switch to dwindle layout |
+| `SUPER+Escape` | Exit Hyprland |
+
+---
+
+## Focus
+
+| Keybind | Action |
+|---------|--------|
+| `ALT+Tab` | Cycle to the next window |
+| `ALT+SHIFT+Tab` | Cycle to the previous window |
+| `SUPER+Left` | Move focus left |
+| `SUPER+Right` | Move focus right |
+| `SUPER+Up` | Move focus up |
+| `SUPER+Down` | Move focus down |
+
+---
+
+## Window movement
+
+| Keybind | Action |
+|---------|--------|
+| `SUPER+SHIFT+Left` | Move window left |
+| `SUPER+SHIFT+Right` | Move window right |
+| `SUPER+SHIFT+Up` | Move window up |
+| `SUPER+SHIFT+Down` | Move window down |
+
+---
+
+## Workspaces
+
+| Keybind | Action |
+|---------|--------|
+| `ALT+1` through `ALT+0` | Switch to workspaces 1–10 |
+| `SUPER+SHIFT+1` through `SUPER+SHIFT+0` | Move active window to workspaces 1–10 |
+| `SUPER+mouse_down` | Switch to the next workspace |
+| `SUPER+mouse_up` | Switch to the previous workspace |
+| `SUPER+S` | Toggle the special workspace ("magic") |
+| `SUPER+SHIFT+S` | Move the active window to the special workspace |
+
+Spotify is pinned to its own named special workspace (`special:spotify`). Use `SUPER+M` to toggle it.
+
+---
+
+## Mouse binds
+
+| Keybind | Action |
+|---------|--------|
+| `SUPER+LMB drag` | Move a window |
+| `SUPER+RMB drag` | Resize a window |
+
+---
+
+## Audio
+
+| Keybind | Action |
+|---------|--------|
+| `XF86AudioRaiseVolume` | Increase volume by 5 % |
+| `XF86AudioLowerVolume` | Decrease volume by 5 % |
+| `XF86AudioMute` | Toggle mute |
+
+Audio is controlled via `wpctl` (WirePlumber).
+
+---
+
+## Brightness
+
+| Keybind | Action |
+|---------|--------|
+| `XF86MonBrightnessUp` | Increase brightness by 5 % |
+| `XF86MonBrightnessDown` | Decrease brightness by 5 % |
+
+Brightness is controlled via `brightnessctl`.
+
+---
+
+## Screenshots
+
+| Keybind | Action |
+|---------|--------|
+| `Print` | Select a region with `slurp` and save a screenshot to `~/Screenshots/YYYYMMDD_HHMMSS.png` |
+| `ALT+SHIFT+S` | Select a region with `hyprshot` |
+
+Both methods capture a user-selected region of the screen. `Print` uses `grim` + `slurp` and saves directly to `~/Screenshots/`; `ALT+SHIFT+S` hands off to `hyprshot` which handles its own output path.
+
+---
+
+## Adding custom keybinds
+
+Add any additional binds to `~/.config/hypr/user.conf`. The file is sourced after `hyprland.conf`, so your binds are additive and safe from updates.
+
+```ini ~/.config/hypr/user.conf
+# Open file manager
+bind = SUPER, E, exec, thunar
+
+# Open browser
+bind = SUPER, B, exec, firefox
+
+# Screenshot entire focused monitor
+bind = SUPER SHIFT, P, exec, grim -o $(hyprctl activeworkspace -j | jq -r '.monitor') ~/Screenshots/monitor_$(date +%Y%m%d_%H%M%S).png
+```
+
+For the full Hyprland bind syntax (modifiers, flags like `repeat`, `locked`, `release`), see the [Hyprland keybinds documentation](https://wiki.hyprland.org/Configuring/Binds/).
+
+<Tip>
+Unit-3 defaults to the `us` QWERTY keyboard layout (set via `kb_layout = us` in `hyprland.conf`). If you use a different layout — AZERTY, Dvorak, Colemak — add `kb_layout = fr` (or your layout code) to `~/.config/hypr/user.conf` and the keybind labels will follow your physical keys.
+</Tip>

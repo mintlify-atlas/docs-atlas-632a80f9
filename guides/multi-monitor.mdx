@@ -1,0 +1,140 @@
+---
+title: "Configuring multiple monitors in Unit-3 with Hyprland"
+description: "Set up multi-monitor layouts, workspace assignments, and HiDPI scaling in Unit-3 by adding monitor directives to ~/.config/hypr/user.conf."
+---
+
+Unit-3 separates your personal overrides from the managed Hyprland configuration by sourcing `~/.config/hypr/user.conf` at the end of `hyprland.conf`. All monitor setup, workspace assignments, and environment tweaks belong in that file. The installer creates it for you on first install and **never overwrites it** on subsequent updates, so your display configuration is always preserved.
+
+## Adding monitor configuration
+
+Open `~/.config/hypr/user.conf` in any editor:
+
+```bash
+nano ~/.config/hypr/user.conf
+# or
+kitty -e nano ~/.config/hypr/user.conf
+```
+
+The default fallback in `hyprland.conf` is:
+
+```ini
+monitor=,preferred,auto,1
+```
+
+This catches any monitor not explicitly named and assigns it the preferred resolution at an automatic position with 1× scale. As soon as you add a named `monitor =` line in `user.conf`, Hyprland uses your definition for that output and the fallback handles anything else.
+
+<Warning>
+  Never edit `~/.config/hypr/hyprland.conf` directly. It is overwritten by the installer every time you update Unit-3. All customisation goes in `~/.config/hypr/user.conf`.
+</Warning>
+
+## Monitor syntax
+
+Hyprland monitor lines follow this format:
+
+```ini
+monitor = <name>, <resolution>@<refresh>, <position>, <scale>
+```
+
+| Field | Description |
+|---|---|
+| `<name>` | Output name from `hyprctl monitors` (e.g. `DP-1`, `HDMI-A-1`) |
+| `<resolution>` | Width × height in pixels (e.g. `2560x1440`) |
+| `<refresh>` | Refresh rate in Hz (e.g. `144`) |
+| `<position>` | Top-left corner of this monitor in the global coordinate space (`<x>x<y>`) |
+| `<scale>` | Pixel density multiplier (`1` for normal, `2` for HiDPI) |
+
+A typical dual-monitor setup places the primary display at the origin and the secondary display immediately to its right:
+
+```ini
+monitor = DP-1,    2560x1440@144, 0x0,    1
+monitor = HDMI-A-1, 1920x1080@60, 2560x0, 1
+```
+
+<Tip>
+  Run `hyprctl monitors` in a terminal to get the exact output names, supported resolutions, and current positions for every connected display:
+
+  ```bash
+  hyprctl monitors
+  ```
+
+  Copy the `name` field from the output directly into your `user.conf`.
+</Tip>
+
+<Warning>
+  If you use a monitor name that Hyprland does not recognise (for example because a cable is unplugged or the name changed after a driver update), Hyprland silently falls back to the `monitor=,preferred,auto,1` default for that output. Double-check names with `hyprctl monitors` whenever you change your hardware setup.
+</Warning>
+
+## Per-monitor workspace assignment
+
+Pin workspaces to specific monitors so windows always open on the right screen:
+
+```ini
+# Workspaces 1–5 on the primary display
+workspace = 1, monitor:DP-1
+workspace = 2, monitor:DP-1
+workspace = 3, monitor:DP-1
+workspace = 4, monitor:DP-1
+workspace = 5, monitor:DP-1
+
+# Workspaces 6–10 on the secondary display
+workspace = 6,  monitor:HDMI-A-1
+workspace = 7,  monitor:HDMI-A-1
+workspace = 8,  monitor:HDMI-A-1
+workspace = 9,  monitor:HDMI-A-1
+workspace = 10, monitor:HDMI-A-1
+```
+
+You can switch to any workspace with `ALT+<number>` as defined in the default keybinds.
+
+## Scaling for HiDPI displays
+
+Set the `<scale>` field to `2` for a 2× HiDPI display:
+
+```ini
+monitor = DP-1, 2560x1440@144, 0x0, 2
+```
+
+Hyprland will render at double density and scale the output down to the physical pixels. For Quickshell widgets to match the scaled coordinate space you also need to update the `scale` property in `~/.config/quickshell/settings/Settings.qml`:
+
+```qml
+// Settings.qml
+scale: 2
+```
+
+<Note>
+  If you run mixed-DPI monitors (one HiDPI and one standard), set the correct scale per monitor and leave the fallback line `monitor=,preferred,auto,1` in place so the standard monitor keeps `scale: 1` automatically.
+</Note>
+
+## Complete dual-monitor example
+
+Here is a full `user.conf` for a 1440p primary display on DisplayPort and a 1080p secondary display on HDMI, placed to its right:
+
+```ini
+# ═══════════════════════════════════════════════════════════════════
+# Personal Hyprland overrides
+# This file is created empty by the installer and is NEVER overwritten
+# by future updates. Put your monitor configs, custom binds, env vars,
+# theme tweaks, etc. here.
+# ═══════════════════════════════════════════════════════════════════
+
+# ── Monitors ──────────────────────────────────────────────────────
+monitor = DP-1,     2560x1440@144, 0x0,    1
+monitor = HDMI-A-1, 1920x1080@60,  2560x0, 1
+
+# ── Workspace assignment ───────────────────────────────────────────
+workspace = 1, monitor:DP-1
+workspace = 2, monitor:DP-1
+workspace = 3, monitor:DP-1
+workspace = 4, monitor:DP-1
+workspace = 5, monitor:DP-1
+workspace = 6,  monitor:HDMI-A-1
+workspace = 7,  monitor:HDMI-A-1
+workspace = 8,  monitor:HDMI-A-1
+workspace = 9,  monitor:HDMI-A-1
+workspace = 10, monitor:HDMI-A-1
+
+# ── Optional: a custom keybind ─────────────────────────────────────
+# bind = SUPER, B, exec, firefox
+```
+
+After saving `user.conf`, reload Hyprland with `SUPER+R` (which restarts Quickshell) or log out and back in for the monitor changes to take full effect.

@@ -1,0 +1,117 @@
+---
+title: "How to update Unit-3 and roll back broken packages"
+description: "Update Unit-3 by re-running the installer in --latest or --pinned mode, or downgrade a single broken package directly from the Arch Linux Archive."
+---
+
+Unit-3 is a rolling configuration on top of a rolling Linux distribution. Keeping it fresh means two separate things: pulling the latest config files from the repository, and keeping the underlying Arch Linux packages current. The installer handles both in one command.
+
+## Re-running the installer
+
+Run the same one-liner you used to install Unit-3:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh)
+```
+
+The installer will:
+
+1. Clone the latest `main` branch of the repository to a temporary directory.
+2. Back up your existing `~/.config/hypr`, `~/.config/quickshell`, `~/.config/waybar`, `~/.config/kitty`, and `~/.config/dunst` directories to a timestamped folder (e.g. `~/.config-backup-20260428-143021`), if you accept the backup prompt.
+3. Copy the new config files into place.
+4. Update all packages with pacman and your AUR helper.
+
+<Note>
+  `~/.config/hypr/user.conf` and `~/.bashrc.local` are **never overwritten** by the installer. Your monitor configuration, custom keybinds, and personal shell aliases are always safe across updates.
+</Note>
+
+## Latest vs pinned mode
+
+The installer supports two package modes.
+
+<CodeGroup>
+
+```bash Latest (default)
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh)
+# equivalent to:
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh) --latest
+```
+
+```bash Pinned
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh) --pinned
+```
+
+</CodeGroup>
+
+| Mode | Behaviour |
+|---|---|
+| `--latest` | Installs the newest available versions of all packages. Recommended for day-to-day use. |
+| `--pinned` | Downloads exact package versions from the Arch Archive that the maintainer has verified work correctly. Use this when `--latest` breaks something. |
+
+In `--pinned` mode the installer fetches packages from `https://archive.archlinux.org/packages/` using URLs built from `packages/pinned-pacman.txt`. AUR packages (Quickshell, awww) cannot be reliably pinned and always install at the latest available version.
+
+See [pinned versions](/reference/pinned-versions) for the full list of tested versions.
+
+## Updating individual packages
+
+For day-to-day package maintenance you do not need to re-run the installer. Use the standard Arch Linux tooling:
+
+```bash
+# Update all pacman packages
+sudo pacman -Syu
+
+# Update all packages including AUR
+yay -Syu
+```
+
+The AUR packages Unit-3 depends on are `quickshell-git`, `awww`, and `pamtester`. These are updated by `yay -Syu` alongside your other AUR packages.
+
+## Downgrading a single package
+
+If a specific package update breaks your setup, you can downgrade it individually using the Arch Archive without switching your entire system to pinned mode.
+
+The archive URL format is:
+
+```
+https://archive.archlinux.org/packages/<first-letter>/<package-name>/<package-name>-<version>-x86_64.pkg.tar.zst
+```
+
+For example, to downgrade Hyprland to the tested version:
+
+```bash
+sudo pacman -U https://archive.archlinux.org/packages/h/hyprland/hyprland-0.54.3-2-x86_64.pkg.tar.zst
+```
+
+Browse available versions for any package at `https://archive.archlinux.org/packages/`.
+
+## After updating
+
+After the installer finishes or after you manually update packages:
+
+<Steps>
+  <Step title="Restart Quickshell">
+    Press `SUPER+R`. This runs `pkill qs`, and because `exec-once = env QT_MEDIA_BACKEND=ffmpeg qs` is declared in `hyprland.conf`, Hyprland restarts Quickshell automatically.
+  </Step>
+  <Step title="Check Settings.qml for new options">
+    Open `~/.config/quickshell/settings/Settings.qml` to see whether the update introduced new configuration options you may want to adjust (for example a new `scale` property or theme token).
+  </Step>
+  <Step title="Reload Hyprland if needed">
+    If you updated Hyprland itself, log out and back in to start the new binary cleanly.
+  </Step>
+</Steps>
+
+## Tested versions
+
+The following component versions were last verified to work together on **2026-04-25**:
+
+| Component | Tested version |
+|---|---|
+| Hyprland | 0.54.3-2 |
+| Hyprlock | 0.9.5-1 |
+| Hypridle | 0.1.7-8 |
+| Waybar | 0.15.0-2 |
+| Kitty | 0.46.2-1 |
+| Quickshell (git) | 0.2.0.r136.gfb08ece-1 |
+| awww (AUR) | 0.12.0-1 |
+| Arch Linux | rolling |
+
+For the full pinned-version reference and instructions on how the maintainer regenerates these pins, see [pinned versions](/reference/pinned-versions).

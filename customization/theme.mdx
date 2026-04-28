@@ -1,0 +1,119 @@
+---
+title: "Unit-3 NieR sepia color palette and theme reference"
+description: "Full reference for the NieR:Automata sepia palette in Theme.qml and Settings.qml — all 12 color properties, the Share Tech Mono font, and animation timings."
+---
+
+Every color, font, and animation timing in Unit-3 flows from a single source of truth: `Theme.qml`. The palette is built around the NieR:Automata aesthetic — warm sepia backgrounds, parchment-toned text, and four muted accent colors drawn from the game's UI. `Settings.qml` re-exports the same colors as user-facing properties and adds a few widget-specific values like the Waybar height and curtain color.
+
+## Color palette
+
+The full palette is defined in `~/.config/quickshell/theme/Theme.qml`. Every Quickshell widget imports this singleton and references these properties by name.
+
+| Property | Hex / RGBA | Role |
+|----------|-----------|------|
+| `bg` | `#0b0a09` | Primary background — deepest layer |
+| `bg2` | `#111008` | Secondary background — panels, drawers |
+| `bg3` | `#1a1814` | Tertiary background — hover states, inactive borders |
+| `fg` | `#c8b89a` | Primary text — warm sepia parchment |
+| `fgd` | `rgba(200, 184, 154, 0.5)` | Dimmed text — secondary labels |
+| `fgdd` | `rgba(200, 184, 154, 0.2)` | Very dimmed text — placeholders, disabled |
+| `a1` | `#c87060` | Red accent — errors, close, destructive |
+| `a2` | `#60a880` | Green accent — success, active, play |
+| `a3` | `#6090c8` | Blue accent — info, links, selection |
+| `a4` | `#c8a860` | Gold accent — warnings, highlights |
+| `ln` | `rgba(200, 184, 154, 0.12)` | Subtle border — dividers, outlines |
+| `lnm` | `rgba(200, 184, 154, 0.22)` | Medium border — focused elements |
+
+### Typography
+
+| Property | Value | Role |
+|----------|-------|------|
+| `mono` | `"Share Tech Mono"` | Monospace font used throughout all widgets |
+
+### Animation timings
+
+| Property | Value | Role |
+|----------|-------|------|
+| `durationFast` | `150 ms` | Micro-interactions, icon transitions |
+| `durationMid` | `380 ms` | Standard widget show/hide |
+| `durationSlow` | `650 ms` | Full-screen wipes, cover transitions |
+
+## Hyprland integration
+
+The active and inactive border colors in `hyprland.conf` are hand-matched to the theme palette:
+
+| Rule | Color | Notes |
+|------|-------|-------|
+| `col.active_border` | `rgba(c8b89aee)` | Matches `fg` at ~93% opacity |
+| `col.inactive_border` | `rgba(1a1814aa)` | Matches `bg3` at ~67% opacity |
+
+## Waybar and curtain
+
+| Setting | Value | Source |
+|---------|-------|--------|
+| `waybarHeight` | `28 px` | `Settings.qml` |
+| `curtainColor` | `#c8b89a` | `Settings.qml` — matches `fg` exactly |
+
+The curtain color is the fill used during full-screen pixel-wipe transitions (the NieR-style blocky reveal effect).
+
+## Source files
+
+<CodeGroup>
+
+```qml Theme.qml
+pragma Singleton
+import QtQuick
+
+QtObject {
+  // Couleurs principales
+  readonly property color bg:     "#0b0a09"
+  readonly property color bg2:    "#111008"
+  readonly property color bg3:    "#1a1814"
+  readonly property color fg:     "#c8b89a"
+  readonly property color fgd:    Qt.rgba(200/255, 184/255, 154/255, 0.5)
+  readonly property color fgdd:   Qt.rgba(200/255, 184/255, 154/255, 0.2)
+
+  // Accents
+  readonly property color a1:     "#c87060"
+  readonly property color a2:     "#60a880"
+  readonly property color a3:     "#6090c8"
+  readonly property color a4:     "#c8a860"
+
+  // Bordures
+  readonly property color ln:     Qt.rgba(200/255, 184/255, 154/255, 0.12)
+  readonly property color lnm:    Qt.rgba(200/255, 184/255, 154/255, 0.22)
+
+  // Font
+  readonly property string mono:  "Share Tech Mono"
+
+  // Timings animations
+  readonly property int durationFast:   150
+  readonly property int durationMid:    380
+  readonly property int durationSlow:   650
+}
+```
+
+```qml Settings.qml (color properties only)
+// ── COULEURS GLOBALES ────────────────────────────────────────────
+
+// Palette sépia NieR (ne pas modifier sauf si tu changes de thème)
+readonly property color fg:   "#c8b89a"      // texte principal
+readonly property color bg:   "#0b0a09"      // fond principal
+readonly property color a1:   "#c87060"      // accent rouge
+readonly property color a2:   "#60a880"      // accent vert
+readonly property color a3:   "#6090c8"      // accent bleu
+readonly property color a4:   "#c8a860"      // accent or
+readonly property color ln:   Qt.rgba(200/255, 184/255, 154/255, 0.12)
+readonly property color lnm:  Qt.rgba(200/255, 184/255, 154/255, 0.22)
+readonly property color curtainColor: "#c8b89a"
+```
+
+</CodeGroup>
+
+## Theme.qml vs Settings.qml
+
+Both files define the same core colors. `Theme.qml` is the canonical singleton imported by Quickshell widgets for rendering. `Settings.qml` re-declares a subset of those colors as convenience properties alongside layout and animation values, making it the single file you edit when you want to adjust widget behavior and appearance together.
+
+<Warning>
+Editing `Theme.qml` or `Settings.qml` directly will work, but both files are overwritten when you update Unit-3. To change Hyprland border colors without touching those files, override `col.active_border` and `col.inactive_border` in `~/.config/hypr/user.conf` — see [User overrides](/customization/user-overrides) for examples.
+</Warning>

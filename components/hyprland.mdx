@@ -1,0 +1,206 @@
+---
+title: "Hyprland configuration: layouts, animations, and rules"
+description: "Hyprland is Unit-3's Wayland compositor. Learn how gaps, borders, the niercurve bezier animation, tiling layouts, window rules, and autostart are configured."
+---
+
+Hyprland is the Wayland compositor at the core of Unit-3. It controls window tiling, animations, workspace management, and the environment variables that every other component relies on. All settings live in `~/.config/hypr/hyprland.conf`, which sources a user-editable `user.conf` at the end so you can override anything without touching the managed file.
+
+## General configuration
+
+The general section defines the visual rhythm of the desktop — tight inner gaps, a slim warm border on the active window, and no rounding or blur anywhere.
+
+```ini hyprland.conf
+general {
+    gaps_in  = 4
+    gaps_out = 8
+    border_size = 1
+    col.active_border   = rgba(c8b89aee)   # sépia warm — active window
+    col.inactive_border = rgba(1a1814aa)   # near-black — inactive
+    layout = dwindle
+}
+
+decoration {
+    rounding = 0
+    blur   { enabled = false }
+    shadow { enabled = false }
+}
+```
+
+<Note>
+`rounding = 0` is intentional. The NieR:Automata aesthetic relies on hard rectangular frames — rounded corners would break the YoRHa terminal look.
+</Note>
+
+## Animations
+
+Unit-3 registers a custom `niercurve` bezier that mirrors the `cubic-bezier(0.4, 0, 0.2, 1)` used throughout the Quickshell widgets. Windows slide horizontally on open/close; workspaces slide vertically on switch.
+
+```ini hyprland.conf
+animations {
+    enabled = true
+    bezier = niercurve, 0.4, 0, 0.2, 1
+
+    animation = windows,    1, 4, niercurve, slide
+    animation = windowsOut, 1, 3, niercurve, slide
+    animation = fade,       1, 4, niercurve
+    animation = workspaces, 1, 5, niercurve, slidevert
+}
+```
+
+## Layouts
+
+Unit-3 ships with both **dwindle** (default) and **master** layouts pre-configured. Switch between them at runtime without restarting anything.
+
+```ini hyprland.conf
+dwindle {
+    pseudotile    = true
+    preserve_split = true
+}
+
+master {
+    new_status = master
+    mfact      = 0.55
+}
+```
+
+| Keybind | Action |
+| --- | --- |
+| `SUPER + W` | Switch to **master** layout |
+| `SUPER + SHIFT + W` | Switch back to **dwindle** layout |
+
+<Tip>
+`mfact = 0.55` gives the master window 55 % of the screen width — slightly wider than the default 50 %, which works well for a terminal beside a browser.
+</Tip>
+
+## Window rules
+
+Quickshell windows are floated and pinned globally so they appear above every workspace without being tiled. Spotify is sent to a dedicated special workspace and maximised automatically.
+
+```ini hyprland.conf
+# Quickshell — float and pin on every workspace
+windowrule = float on,     match:class ^(quickshell)$
+windowrule = pin on,       match:class ^(quickshell)$
+windowrule = no_blur on,   match:class ^(quickshell)$
+windowrule = no_shadow on, match:class ^(quickshell)$
+
+# Spotify — fullscreen special workspace
+windowrule = workspace special:spotify, match:class ^(Spotify)$
+windowrule = fullscreen on,             match:class ^(Spotify)$
+```
+
+Toggle Spotify's special workspace with `SUPER + M`. If Spotify is not running, the keybind launches it first.
+
+## Autostart
+
+The following processes run once at login via `exec-once`:
+
+<Steps>
+  <Step title="Quickshell">
+    `env QT_MEDIA_BACKEND=ffmpeg qs` — starts the Quickshell shell with FFmpeg as the media backend so the pixel-wave lockscreen and wallpaper picker videos decode correctly.
+  </Step>
+  <Step title="Kill notification daemons">
+    `pkill dunst`, `pkill mako`, and `pkill swaync` ensure no competing notification daemon is running before Quickshell's built-in `Notifications` widget takes over.
+  </Step>
+  <Step title="Animated wallpaper daemon">
+    `awww-daemon` keeps animated wallpapers running. The Wallpaper Picker widget uses `awww img` to set a new image via this daemon.
+  </Step>
+  <Step title="Lock screen guard">
+    `~/.config/quickshell/lock.sh` is called at login. Because it generates the pixel-wave background image (`lockbg.png`) before invoking `hyprlock`, running it once at startup pre-warms the background so the first manual lock is instant.
+  </Step>
+  <Step title="Udiskie">
+    `udiskie` auto-mounts removable drives without requiring a dedicated file manager daemon.
+  </Step>
+  <Step title="Waybar">
+    `/usr/bin/waybar` starts the status bar. See the [Waybar](/components/waybar) page for details.
+  </Step>
+  <Step title="Polkit agent">
+    `/usr/lib/polkit-kde-authentication-agent-1` provides graphical privilege escalation prompts.
+  </Step>
+  <Step title="Wave check">
+    `~/.config/quickshell/wave-check.sh` verifies that the pixel-wave video assets exist and are playable before the session is fully live.
+  </Step>
+</Steps>
+
+## Environment variables
+
+```ini hyprland.conf
+env = PATH, /usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+env = XCURSOR_SIZE, 24
+env = QT_QPA_PLATFORM, wayland
+env = QT_WAYLAND_DISABLE_WINDOWDECORATION, 1
+```
+
+`QT_WAYLAND_DISABLE_WINDOWDECORATION=1` suppresses server-side decorations on Qt windows (title bars, borders) so Quickshell panels render cleanly without any compositor chrome.
+
+## Key bindings reference
+
+<AccordionGroup>
+  <Accordion title="Application launchers">
+    | Keybind | Action |
+    | --- | --- |
+    | `SUPER` (tap) | Open / close App Menu |
+    | `SUPER + T` | Launch Kitty terminal |
+    | `SUPER + Return` | Toggle Media Player |
+    | `SUPER + SHIFT + Return` | Bring Media Player to front |
+    | `SUPER + P` | Open Wallpaper Picker |
+    | `SUPER + M` | Toggle Spotify special workspace |
+    | `SUPER + R` | Reload Quickshell (`pkill qs`) |
+    | `SUPER + L` | Lock screen |
+  </Accordion>
+  <Accordion title="Window management">
+    | Keybind | Action |
+    | --- | --- |
+    | `SUPER + Q` | Close active window |
+    | `SUPER + F` | Toggle fullscreen |
+    | `SUPER + D` | Toggle fake fullscreen (maximise) |
+    | `SUPER + V` | Toggle floating |
+    | `SUPER + Arrow` | Move focus directionally |
+    | `SUPER + SHIFT + Arrow` | Move window directionally |
+    | `SUPER + Mouse drag` | Move window |
+    | `SUPER + Right-drag` | Resize window |
+  </Accordion>
+  <Accordion title="Workspaces">
+    | Keybind | Action |
+    | --- | --- |
+    | `ALT + 0–9` | Switch to workspace 1–10 |
+    | `SUPER + SHIFT + 0–9` | Move window to workspace 1–10 |
+    | `SUPER + S` | Toggle `special:magic` workspace |
+    | `SUPER + SHIFT + S` | Move window to `special:magic` |
+    | `SUPER + Scroll` | Cycle workspaces |
+  </Accordion>
+  <Accordion title="Media and system">
+    | Keybind | Action |
+    | --- | --- |
+    | `XF86AudioRaiseVolume` | Volume +5 % |
+    | `XF86AudioLowerVolume` | Volume −5 % |
+    | `XF86AudioMute` | Toggle mute |
+    | `XF86MonBrightnessUp` | Brightness +5 % |
+    | `XF86MonBrightnessDown` | Brightness −5 % |
+    | `ALT + SHIFT + S` | Screenshot region (hyprshot) |
+    | `Print` | Screenshot region → `~/Screenshots/` |
+  </Accordion>
+</AccordionGroup>
+
+## User overrides
+
+The last line of `hyprland.conf` sources `~/.config/hypr/user.conf`:
+
+```ini hyprland.conf
+# This file is created empty by the installer and is NEVER overwritten
+# by future updates. Put your monitor setup, custom binds, env vars,
+# theme tweaks, etc. there.
+source = ~/.config/hypr/user.conf
+```
+
+Put your monitor layout (`monitor=` directives), custom keybinds, per-host environment variables, or any other overrides in `user.conf`. The installer creates it as an empty file on first run and never modifies it again.
+
+```ini user.conf — example
+# Multi-monitor setup
+monitor = DP-1, 2560x1440@165, 0x0, 1
+monitor = HDMI-A-1, 1920x1080@60, 2560x0, 1
+
+# Extra keybind
+bind = SUPER CTRL, B, exec, firefox
+
+# Per-machine env
+env = GDK_SCALE, 1
+```

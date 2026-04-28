@@ -1,0 +1,294 @@
+---
+title: "Troubleshooting Unit-3: fixes for the most common issues"
+description: "Diagnose and fix the most common Unit-3 problems: Quickshell not starting, missing Waybar, no audio, blank lockscreen, empty app menu, and broken packages."
+---
+
+Most issues with Unit-3 fall into a small number of categories: a service or daemon that failed to start, a missing file or package, or a display setting that needs tweaking. Work through the relevant section below before opening an issue.
+
+<AccordionGroup>
+
+  <Accordion title="Quickshell won't start">
+    Quickshell is an AUR package (`quickshell-git`). Verify it is installed:
+
+    ```bash
+    which qs
+    ```
+
+    If the command returns nothing, install it:
+
+    ```bash
+    yay -S quickshell-git
+    ```
+
+    Check the systemd user journal for errors:
+
+    ```bash
+    journalctl --user -u quickshell --since "10 minutes ago"
+    ```
+
+    If Quickshell is installed but the session looks broken, restart it with `SUPER+R`. This sends `pkill qs` and Hyprland's `exec-once` directive restarts the process automatically.
+
+    Also confirm that the required Qt Wayland backends are installed:
+
+    ```bash
+    pacman -Q qt6-wayland qt5-wayland qt6-multimedia-ffmpeg gtk4-layer-shell
+    ```
+  </Accordion>
+
+  <Accordion title="Waybar is missing">
+    Check that Waybar is installed:
+
+    ```bash
+    which waybar
+    ```
+
+    If it is missing, install it:
+
+    ```bash
+    sudo pacman -S waybar
+    ```
+
+    Waybar is started by `exec-once = /usr/bin/waybar` in `hyprland.conf`. If it crashed after startup, restart it manually:
+
+    ```bash
+    waybar &
+    ```
+
+    Check for config errors:
+
+    ```bash
+    waybar --log-level debug 2>&1 | head -40
+    ```
+  </Accordion>
+
+  <Accordion title="No audio">
+    Unit-3 relies on PipeWire for audio. If sound is not working, check whether the services are running:
+
+    ```bash
+    systemctl --user status pipewire pipewire-pulse wireplumber
+    ```
+
+    Start them if they are stopped:
+
+    ```bash
+    systemctl --user start pipewire pipewire-pulse wireplumber
+    ```
+
+    To enable them permanently so they start with every session:
+
+    ```bash
+    systemctl --user enable --now pipewire pipewire-pulse wireplumber
+    ```
+
+    Verify the default audio sink is recognised:
+
+    ```bash
+    wpctl status
+    ```
+
+    If `wpctl` reports no sinks, your audio hardware may need a driver or firmware package. Check `dmesg` for related errors.
+  </Accordion>
+
+  <Accordion title="Wallpaper not loading">
+    First confirm the wallpapers directory exists:
+
+    ```bash
+    ls ~/Pictures/wallpapers/
+    ```
+
+    If it is empty or missing, create it and add at least one supported image (`.jpg`, `.jpeg`, `.png`, or `.webp`):
+
+    ```bash
+    mkdir -p ~/Pictures/wallpapers
+    cp ~/Downloads/my-wallpaper.png ~/Pictures/wallpapers/
+    ```
+
+    The WallpaperPicker applies wallpapers via the `awww` daemon. Check whether it is running:
+
+    ```bash
+    pgrep awww
+    ```
+
+    If nothing is returned, start it:
+
+    ```bash
+    awww-daemon &
+    ```
+
+    If `awww` is not installed, install it via your AUR helper:
+
+    ```bash
+    yay -S awww
+    ```
+  </Accordion>
+
+  <Accordion title="App menu is empty">
+    The app menu is populated from `.desktop` files. Check both standard locations:
+
+    ```bash
+    ls ~/.local/share/applications/
+    ls /usr/share/applications/
+    ```
+
+    If `/usr/share/applications/` is empty or nearly empty, your applications may not be installing their `.desktop` files correctly. Reinstall the affected application, or verify that `xdg-utils` is installed:
+
+    ```bash
+    sudo pacman -S xdg-utils xdg-user-dirs
+    ```
+
+    Refresh the application database:
+
+    ```bash
+    update-desktop-database ~/.local/share/applications/
+    ```
+  </Accordion>
+
+  <Accordion title="Media player shows no track">
+    The media player widget uses `playerctl` to communicate with MPRIS-compatible players. Verify it is installed:
+
+    ```bash
+    playerctl status
+    ```
+
+    If `playerctl` is not found:
+
+    ```bash
+    sudo pacman -S playerctl
+    ```
+
+    If `playerctl` is installed but reports `No players found`, no MPRIS player is running. Open Spotify, a browser with media playing, or another MPRIS-compatible application. The widget will pick up the active player automatically.
+  </Accordion>
+
+  <Accordion title="Lockscreen doesn't work">
+    The lockscreen is handled by `hyprlock` and `hypridle`, triggered via `~/.config/quickshell/lock.sh`. Check that both are installed:
+
+    ```bash
+    pacman -Q hyprlock hypridle
+    ```
+
+    Install them if missing:
+
+    ```bash
+    sudo pacman -S hyprlock hypridle
+    ```
+
+    Verify the lock script is executable:
+
+    ```bash
+    ls -la ~/.config/quickshell/lock.sh
+    ```
+
+    If it is not executable, fix the permission:
+
+    ```bash
+    chmod +x ~/.config/quickshell/lock.sh
+    ```
+
+    Also confirm that `pamtester` is installed (required for PAM password verification in the Quickshell lockscreen):
+
+    ```bash
+    yay -S pamtester
+    ```
+  </Accordion>
+
+  <Accordion title="Screen tearing">
+    Screen tearing on Wayland is often caused by hardware cursor issues. Add the following line to `~/.config/hypr/user.conf`:
+
+    ```ini
+    env = WLR_NO_HARDWARE_CURSORS, 1
+    ```
+
+    Then restart Hyprland (log out and back in).
+
+    If tearing persists, ensure your GPU drivers are fully up to date:
+
+    ```bash
+    # For NVIDIA
+    sudo pacman -S nvidia nvidia-utils
+
+    # For AMD (usually included in the kernel)
+    sudo pacman -S mesa vulkan-radeon
+
+    # For Intel
+    sudo pacman -S mesa vulkan-intel
+    ```
+  </Accordion>
+
+  <Accordion title="HiDPI display too small">
+    Set the monitor scale to `2` in `~/.config/hypr/user.conf`:
+
+    ```ini
+    monitor = DP-1, 2560x1440@144, 0x0, 2
+    ```
+
+    Additionally, set the `scale` property in `~/.config/quickshell/settings/Settings.qml` so Quickshell widgets render at the correct size:
+
+    ```qml
+    scale: 2
+    ```
+
+    Restart Quickshell with `SUPER+R` and log out/in to apply the monitor scale change.
+
+    For more detail on monitor configuration see the [multi-monitor guide](/guides/multi-monitor).
+  </Accordion>
+
+  <Accordion title="Pixel wave video missing">
+    The WallpaperPicker and lockscreen use a pixel-wave transition video (`wave_reveal.mp4` / `wave_hide.mp4`). If the video is absent, regenerate it with the bundled Python script:
+
+    ```bash
+    python ~/.config/quickshell/pixel_wave.py
+    ```
+
+    The script requires `python-cairo`, `python-numpy`, and `python-pillow`, which the installer installs from pacman. If they are missing:
+
+    ```bash
+    sudo pacman -S python-cairo python-numpy python-pillow
+    ```
+
+    After the script completes, verify the output:
+
+    ```bash
+    ls ~/.config/quickshell/videos/
+    ```
+  </Accordion>
+
+  <Accordion title="Packages broken after update">
+    If a system update breaks Quickshell, Hyprland, or another Unit-3 component, re-run the installer in `--pinned` mode to roll back to the last set of verified package versions:
+
+    ```bash
+    bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh) --pinned
+    ```
+
+    This downloads exact package versions from the Arch Archive (`https://archive.archlinux.org/packages/`) and installs them via `pacman -U`. Your `user.conf` and `~/.bashrc.local` are not touched.
+
+    For details on the pinned versions and how to downgrade a single package, see the [updating guide](/guides/updating).
+  </Accordion>
+
+</AccordionGroup>
+
+## Getting help
+
+If none of the above resolves your issue, open a GitHub issue:
+
+**https://github.com/samyns/Unit-3/issues**
+
+Include the following information to help the maintainer reproduce the problem:
+
+```bash
+# Hyprland version
+hyprctl version
+
+# Quickshell version
+qs --version 2>/dev/null || yay -Q quickshell-git
+
+# Full package list
+pacman -Q | grep -E 'hypr|waybar|quickshell|awww|pipewire|playerctl'
+
+# Recent Hyprland log
+journalctl --user -u hyprland --since "30 minutes ago"
+
+# Recent Quickshell log
+journalctl --user -u quickshell --since "30 minutes ago"
+```
+
+Paste the output of those commands along with a description of what you expected to happen and what actually occurred.

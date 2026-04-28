@@ -1,0 +1,181 @@
+---
+title: "Kitty terminal and NieR bash prompt setup in Unit-3"
+description: "Unit-3 uses Kitty as its terminal emulator with a NieR sepia palette, a custom Bash prompt, a figlet welcome banner, and a ~/.bashrc.local override file."
+---
+
+Unit-3's terminal layer is built around [Kitty](https://sw.kovidgoyal.net/kitty/) — a GPU-accelerated terminal emulator — with a hand-tuned colour scheme, Share Tech Mono as the display font, and a Bash configuration that greets you with an ASCII art banner on every new interactive shell. Launch the terminal with `SUPER + T` or from the App Menu footer's TERMINAL button.
+
+## Kitty configuration
+
+Kitty is configured at `~/.config/kitty/kitty.conf`. The entire colour palette is derived from the same NieR sépia values used across the rest of the rice.
+
+```ini kitty/kitty.conf
+# Font
+font_family      Share Tech Mono
+font_size        12.0
+letter_spacing   0.5
+line_height      1.2
+
+# Palette
+foreground            #c8b89a
+background            #0b0906
+selection_foreground  #0b0906
+selection_background  #c8b89a
+
+# Cursor
+cursor                #6e2a2a
+cursor_trail          3
+cursor_trail_decay    0.1 0.4
+cursor_text_color     #0b0906
+cursor_shape          block
+cursor_blink_interval 0.8
+
+# Window
+window_padding_width  20
+background_opacity    0.92
+tab_bar_style         hidden
+
+# Scrollback
+scrollback_lines      5000
+
+# No bell
+enable_audio_bell     no
+visual_bell_duration  0.0
+```
+
+Key choices:
+
+- **`background_opacity = 0.92`** — a slight transparency that lets the animated wallpaper bleed through, consistent with the Waybar and Quickshell widget backgrounds.
+- **`cursor_trail = 3`** with `cursor_trail_decay = 0.1 0.4` — the block cursor leaves a brief sépia trail as you move through the text, reinforcing the YoRHa aesthetic.
+- **`tab_bar_style = hidden`** — tab bar suppressed for a clean, minimal look.
+- **ANSI colours** map the 16-colour palette to the same sépia/dark-red/muted-blue range used throughout Unit-3 so tools like `git diff`, `btop`, and syntax highlighters integrate naturally.
+
+## Bash configuration
+
+Unit-3 ships a custom `.bashrc` installed to `~/.bashrc`. It sources `/etc/bash.bashrc` for system defaults, sets a NieR-themed prompt, runs the welcome banner, and then sources `~/.bashrc.local` for your personal overrides.
+
+### NieR prompt
+
+The prompt uses 24-bit colour escape sequences to render a dark-red `▸` caret, the current directory in sépia ink, and a muted separator dot.
+
+```bash .bashrc
+PS1='\[\033[38;2;110;42;42m\]▸\[\033[0m\] \[\033[38;2;70;63;46m\]\w\[\033[0m\] \[\033[38;2;50;45;36m\]·\[\033[0m\] '
+```
+
+A `PROMPT_COMMAND` function briefly flashes the cursor colour from dark red to sépia on every prompt draw:
+
+```bash .bashrc
+_nier_prompt_cmd() {
+    printf '\033]12;#6e2a2a\007'
+    sleep 0.06
+    printf '\033]12;#c8b89a\007'
+}
+PROMPT_COMMAND='_nier_prompt_cmd'
+```
+
+### Welcome banner
+
+When `figlet` is installed and the shell is interactive, `nier-welcome.sh` runs once per session, printing a coloured figlet banner followed by session metadata:
+
+```bash nier-welcome.sh output (example)
+    _   _       _ _         ____
+   | | | |_ __ (_) |_      |___ \
+   | | | | '_ \| | __|  ____ __) |
+   | |_| | | | | | |_  |____|/ __/
+    \___/|_| |_|_|\__|      |_____|
+
+    ─────────────────────────────────────
+    node  yourusername@hostname
+    kern  6.13.2
+    time  14:32:07  2026 · 04 · 28
+    ─────────────────────────────────────
+    ヨルハ二号B型  ·  glory to mankind
+    ─────────────────────────────────────
+```
+
+The banner uses `figlet -f slant "Unit - 3"` and formats node, kernel, and time in the sépia ink colour (`#463f2e`). It only runs if both `figlet` is available and `~/.config/quickshell/nier-welcome.sh` is executable.
+
+<Note>
+`figlet` is listed as a dependency in the Unit-3 package list. If the banner does not appear, verify it is installed: `pacman -S figlet`.
+</Note>
+
+## User overrides with .bashrc.local
+
+The last line of `.bashrc` sources `~/.bashrc.local` if it exists:
+
+```bash .bashrc
+[ -f ~/.bashrc.local ] && . ~/.bashrc.local
+```
+
+The installer creates `~/.bashrc.local` as an empty file on first run and **never overwrites it** on subsequent updates. Put all your personal shell customisations there.
+
+<CodeGroup>
+
+```bash ~/.bashrc.local — aliases and PATH
+# Personal aliases
+alias vim='nvim'
+alias ll='ls -lah'
+alias gs='git status'
+
+# Extra PATH entries
+export PATH="$HOME/.local/bin:$PATH"
+
+# Default editor
+export EDITOR=nvim
+export VISUAL=nvim
+```
+
+```bash ~/.bashrc.local — starship prompt
+# Replace the NieR PS1 with Starship
+# (install starship first: pacman -S starship)
+eval "$(starship init bash)"
+```
+
+```bash ~/.bashrc.local — fish as interactive shell
+# Drop into fish for interactive use while keeping bash as login shell
+# (install fish first: pacman -S fish)
+if [[ $- == *i* ]] && command -v fish &>/dev/null; then
+    exec fish
+fi
+```
+
+</CodeGroup>
+
+<Warning>
+Do not edit `~/.bashrc` directly — future Unit-3 updates overwrite it. All customisations belong in `~/.bashrc.local`.
+</Warning>
+
+## Launching the terminal
+
+<Steps>
+  <Step title="From a keybind">
+    Press `SUPER + T` to launch `/usr/bin/kitty` directly via the Hyprland bind:
+
+    ```ini hyprland.conf
+    bind = SUPER, T, exec, /usr/bin/kitty
+    ```
+  </Step>
+  <Step title="From the App Menu">
+    Tap `SUPER`, then click **TERMINAL** in the footer. This runs `kitty` via the menu's `launch()` function wrapped in `nohup`.
+  </Step>
+  <Step title="From the file manager shortcut">
+    Click **FILES** in the App Menu footer to launch Yazi inside a Kitty window:
+
+    ```bash
+    kitty -e yazi
+    ```
+
+    Yazi opens in the current working directory and inherits the full Kitty colour scheme.
+  </Step>
+</Steps>
+
+## Additional shells
+
+Unit-3's package list includes both **fish** and **starship** for users who prefer them. Neither is set as the default shell by the installer — activate them in `~/.bashrc.local` as shown in the examples above.
+
+| Package | Purpose |
+| --- | --- |
+| `fish` | User-friendly interactive shell with autosuggestions and syntax highlighting |
+| `starship` | Cross-shell prompt with git status, language versions, and module system |
+| `figlet` | ASCII art banner generator used by the welcome script |
+| `yazi` | Terminal file manager launched from the App Menu footer |

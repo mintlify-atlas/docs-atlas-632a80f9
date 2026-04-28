@@ -1,0 +1,170 @@
+---
+title: "How to install the Unit-3 Hyprland rice on Arch Linux"
+description: "Run the one-line installer to deploy Hyprland, Quickshell, Waybar, and all supporting packages with interactive prompts and automatic config backups."
+---
+
+The Unit-3 installer is a self-contained Bash script that walks you through every decision interactively — backup policy, AUR packages, wallpapers, shell setup, and system services — before touching anything on your system. It installs all pacman and AUR dependencies, deploys configs to `~/.config/`, sets up your shell, creates the wallpaper and screenshots directories, and enables the required system services. The whole process takes a few minutes depending on your connection speed and the number of packages already present.
+
+<Warning>
+  Do **not** run the installer as root. The script calls `fatal()` and exits immediately if it detects `EUID == 0`. Run it as your normal user account; it will invoke `sudo` only when elevated privileges are needed.
+</Warning>
+
+## Choose an install mode
+
+The installer supports two modes. Use `--latest` (the default) for the most up-to-date packages, or `--pinned` if a recent Arch update has broken something and you need to fall back to the exact versions the maintainer last tested.
+
+<CodeGroup>
+
+```bash --latest (default)
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh)
+```
+
+```bash --pinned (tested versions)
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh) --pinned
+```
+
+</CodeGroup>
+
+In `--pinned` mode the script fetches exact package archives from `https://archive.archlinux.org/packages/` for pacman packages. AUR packages (`quickshell-git`, `awww`, `pamtester`) cannot be reliably archived, so those always install at latest even in pinned mode.
+
+## What the installer does
+
+<Steps>
+  <Step title="Run pre-flight checks">
+    The script validates your environment before making any changes:
+
+    - Confirms it is **not** running as root (fatal if it is).
+    - Confirms `pacman` is on `PATH` — exits with an error on non-Arch systems.
+    - Confirms `sudo` is available and prompts for your password upfront, then keeps the session alive in the background for the duration of the install.
+    - Pings `archlinux.org` to verify internet connectivity.
+    - Warns (but does not exit) if you are running from inside an active Hyprland session, reminding you to log out at the end.
+  </Step>
+
+  <Step title="Answer the interactive prompts">
+    You are asked five yes/no questions. All default to **yes**; press Enter to accept.
+
+    | Prompt | What it controls |
+    |---|---|
+    | Backup existing configs? | Moves the managed config dirs (`hypr`, `quickshell`, `waybar`, `kitty`, `dunst`) to `~/.config-backup-<timestamp>/` before overwriting. |
+    | Install AUR packages? | Installs `quickshell-git`, `awww`, and `pamtester` via `yay`/`paru`. Highly recommended — Quickshell won't work without this. |
+    | Install default wallpapers? | Copies bundled wallpapers from the repo into `~/Pictures/wallpapers/`. |
+    | Install Unit-3 `.bashrc`? | Deploys the NieR-themed welcome banner and Starship prompt. Your old `.bashrc` is backed up if backups are enabled. |
+    | Enable system services? | Runs `systemctl enable --now` for NetworkManager, pipewire, pipewire-pulse, and wireplumber. |
+  </Step>
+
+  <Step title="Install base-devel and git">
+    Regardless of your other choices, the script ensures `base-devel` and `git` are installed:
+
+    ```bash
+    sudo pacman -S --needed --noconfirm base-devel git
+    ```
+
+    These are required both to build AUR packages and to clone the Unit-3 repository.
+  </Step>
+
+  <Step title="Bootstrap yay (AUR helper)">
+    If neither `yay` nor `paru` is found on your system, the script clones `yay-bin` from the AUR and builds it with `makepkg`:
+
+    ```bash
+    git clone --depth=1 https://aur.archlinux.org/yay-bin.git /tmp/yay-bin
+    cd /tmp/yay-bin && makepkg -si --noconfirm
+    ```
+
+    If `yay` or `paru` is already installed, this step is skipped.
+  </Step>
+
+  <Step title="Clone the Unit-3 repository">
+    The repo is cloned into a temporary directory (e.g., `/tmp/Unit-3-install-<PID>`) and removed automatically when the script exits:
+
+    ```bash
+    git clone --depth=1 --branch main https://github.com/samyns/Unit-3.git /tmp/Unit-3-install-<PID>
+    ```
+  </Step>
+
+  <Step title="Install pacman and AUR packages">
+    In `--latest` mode the script reads `packages/pacman.txt` and installs all listed packages:
+
+    ```bash
+    sudo pacman -S --needed --noconfirm hyprland hyprlock hypridle waybar kitty \
+      pipewire pipewire-alsa pipewire-pulse wireplumber playerctl \
+      brightnessctl grim slurp satty hyprshot wl-clipboard \
+      polkit-kde-agent udiskie udisks2 networkmanager \
+      qt5-wayland qt6-wayland qt6-multimedia-ffmpeg gtk4-layer-shell \
+      ttf-jetbrains-mono noto-fonts noto-fonts-cjk noto-fonts-emoji \
+      fish starship python-cairo python-numpy python-pillow \
+      xdg-desktop-portal-hyprland xdg-user-dirs xdg-utils figlet pavucontrol
+    ```
+
+    If you opted in to AUR packages, `yay` (or `paru`) installs `quickshell-git`, `awww`, and `pamtester`.
+
+    In `--pinned` mode, pacman packages are fetched by exact version URL from the Arch Linux Archive.
+  </Step>
+
+  <Step title="Deploy configs to ~/.config/">
+    The script copies the following config directories from the repo into `~/.config/`:
+
+    - `hypr` — Hyprland, Hyprlock, Hypridle, and Hyprpaper configs
+    - `quickshell` — QML widget source and helper scripts
+    - `waybar` — bar config and styles
+    - `kitty` — terminal config
+    - `dunst` — notification daemon config
+
+    If a destination directory already exists and you enabled backups, it is moved to `~/.config-backup-<timestamp>/` first.
+
+    All `.sh` and `.py` files under the deployed dirs are made executable automatically.
+
+    If `~/.config/hypr/user.conf` does not yet exist, the installer creates it as an empty override file. This file is **never** overwritten by future installs or updates.
+  </Step>
+
+  <Step title="Deploy PAM configuration">
+    The Quickshell lockscreen authenticates passwords through PAM. The installer copies the required PAM configuration files from `config/system/pam.d/` in the repo to `/etc/pam.d/` using `sudo install`:
+
+    ```bash
+    sudo install -D -m 644 <pam-file> /etc/pam.d/<name>
+    ```
+  </Step>
+
+  <Step title="Set up the shell">
+    If you opted in to the `.bashrc` install:
+
+    - Your existing `~/.bashrc` is backed up (if it isn't already a Unit-3 one and backups are enabled).
+    - The Unit-3 `.bashrc` (NieR welcome banner + Starship prompt) is copied to `~/.bashrc`.
+    - `~/.bashrc.local` is created if it doesn't exist. This file is never overwritten — put your personal aliases, exports, and functions there.
+  </Step>
+
+  <Step title="Create wallpaper and screenshot directories">
+    The script creates two directories in your home folder:
+
+    ```bash
+    mkdir -p ~/Pictures/wallpapers ~/Screenshots
+    ```
+
+    If you opted in to default wallpapers, the bundled images are copied into `~/Pictures/wallpapers/` with `cp -n` (existing files are never overwritten).
+  </Step>
+
+  <Step title="Enable NetworkManager and pipewire services">
+    If you opted in to service activation:
+
+    ```bash
+    sudo systemctl enable --now NetworkManager.service
+    systemctl --user enable --now pipewire pipewire-pulse wireplumber
+    ```
+
+    If any service is already running or unavailable, the script prints a warning and continues rather than exiting.
+  </Step>
+</Steps>
+
+## After installation
+
+<Note>
+  You must log out of your current session (or reboot) and log back in to Hyprland for the new configs and services to take effect. If you ran the installer from inside Hyprland, the script will have warned you about this at the start.
+</Note>
+
+Once you're back at your desktop, head to [First steps](/first-steps) to learn what auto-starts, understand the keybinds, and pick your first wallpaper.
+
+Your personal files to keep in mind:
+
+- `~/.config/hypr/user.conf` — monitor setup, custom keybinds, env vars. Never overwritten by updates.
+- `~/.bashrc.local` — personal shell aliases and exports. Never overwritten by updates.
+- `~/Pictures/wallpapers/` — drop your own wallpapers here; use SUPER+P to pick one.
+- `~/.config-backup-<timestamp>/` — your previous configs, if you enabled backups.

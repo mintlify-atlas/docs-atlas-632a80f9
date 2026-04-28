@@ -1,0 +1,84 @@
+---
+title: "Pinned package versions verified to work with Unit-3"
+description: "Exact Hyprland, Waybar, Quickshell, and supporting package versions verified with Unit-3, plus how to install pinned builds and downgrade a single package."
+---
+
+Rolling-release distributions move fast, and occasionally a package update changes an API or introduces a regression that breaks the rice. Unit-3 ships a snapshot of **tested versions** so you always have a safe fallback. You should use the pinned mode whenever the latest packages produce visual glitches, startup errors, or broken keybinds that were not there before.
+
+## Tested versions
+
+The table below reflects the state of the system that was verified working on **2026-04-25**.
+
+| Component | Tested version |
+|---|---|
+| Hyprland | `0.54.3-2` |
+| Hyprlock | `0.9.5-1` |
+| Hypridle | `0.1.7-8` |
+| Waybar | `0.15.0-2` |
+| Kitty | `0.46.2-1` |
+| Quickshell (git) | `0.2.0.r136.gfb08ece-1` |
+| awww (AUR) | `0.12.0-1` |
+| Arch Linux | rolling |
+
+---
+
+## Installing pinned versions
+
+Pass `--pinned` to the one-liner installer. The installer will download each package directly from the [Arch Linux Archive](https://archive.archlinux.org) instead of your mirrors:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh) --pinned
+```
+
+<Note>
+  AUR packages (`quickshell-git`, `awww`, `pamtester`) are not available on the Arch Linux Archive. The installer detects this and automatically falls back to the latest AUR versions for those three packages. Everything else is pinned.
+</Note>
+
+---
+
+## Downgrading a single package
+
+If you only need to roll back one package — for example, because a Hyprland update broke a specific animation — you can pull the exact archive URL directly using `pacman -U`:
+
+```bash
+sudo pacman -U https://archive.archlinux.org/packages/h/hyprland/hyprland-0.54.3-2-x86_64.pkg.tar.zst
+```
+
+The URL structure for any package is:
+
+```
+https://archive.archlinux.org/packages/<first-letter>/<package-name>/<package-name>-<version>-x86_64.pkg.tar.zst
+```
+
+For example, to downgrade `waybar` to `0.15.0-2`:
+
+```bash
+sudo pacman -U https://archive.archlinux.org/packages/w/waybar/waybar-0.15.0-2-x86_64.pkg.tar.zst
+```
+
+<Tip>
+  Browse the full package index at [archive.archlinux.org/packages](https://archive.archlinux.org/packages) to find the exact filename for any version. Each package directory lists all available `.pkg.tar.zst` files.
+</Tip>
+
+---
+
+## Known issues with newer versions
+
+None yet — the pinned snapshot is currently clean. If you run into a compatibility problem after upgrading, please [open an issue on GitHub](https://github.com/samyns/Unit-3/issues).
+
+---
+
+## Maintainer workflow: updating pinned versions
+
+When you verify that a new set of package versions works correctly, regenerate the pin files with:
+
+```bash
+./scripts/update-pins.sh
+```
+
+This script reads your currently installed package versions via `pacman -Qi` and writes two files:
+
+- `packages/pinned-pacman.txt` — pinned versions for all official-repo packages
+- `packages/pinned-aur.txt` — pinned versions for AUR packages (informational only; not used by the installer for actual pinning)
+
+Commit both files and update the versions table in `VERSIONS.md` with the new date before pushing.

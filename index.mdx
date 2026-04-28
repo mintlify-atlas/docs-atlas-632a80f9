@@ -1,133 +1,65 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "Unit-3: NieR:Automata Desktop Rice for Arch Linux"
+description: "Unit-3 brings a NieR:Automata-themed desktop to Arch Linux with Hyprland, Quickshell QML widgets, and Waybar — installed in a single command."
 ---
 
-## Setting up
+Unit-3 is a fully integrated desktop rice that transforms your Arch Linux system into a NieR:Automata-inspired environment. It combines the Hyprland Wayland compositor, custom Quickshell QML widgets (app menu, media player, lockscreen, notifications, wallpaper picker), and a themed Waybar status bar — all wired together and installable with a single `curl` command.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="rocket" href="/installation">
+    Install Unit-3 on Arch Linux in minutes with the one-command installer.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="First steps" icon="play" href="/first-steps">
+    Log in to Hyprland, pick a wallpaper, and learn the essential keybinds.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Customization" icon="sliders" href="/customization/user-overrides">
+    Personalize your setup via user.conf and Settings.qml without touching core files.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Components" icon="layer-group" href="/components/hyprland">
+    Explore Hyprland, Quickshell widgets, Waybar, and Kitty terminal configs.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What's included
 
-Everything you need to create world-class documentation.
+Unit-3 ships everything you need for a cohesive NieR-themed desktop out of the box.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Hyprland" icon="window-restore" href="/components/hyprland">
+    Custom animations, dwindle/master layouts, and a complete keybind map with a NieR bezier curve.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Quickshell widgets" icon="shapes" href="/components/quickshell-widgets">
+    App menu, media player, lockscreen with pixel-wave transition, notifications, wallpaper picker, and companions.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Waybar" icon="bars" href="/components/waybar">
+    NieR-ticker, Pomodoro timer, workspace switcher, CPU/RAM/network stats, and a power button.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Kitty terminal" icon="terminal" href="/components/terminal">
+    Pre-configured Kitty with JetBrains Mono font and the Unit-3 bash welcome banner.
   </Card>
-</Columns>
+</CardGroup>
 
-## Make your content agent ready
+## Get started
 
-Make your docs work for humans and AI agents alike.
+<Steps>
+  <Step title="Run the installer">
+    Execute the one-line install command in your terminal. It will walk you through optional steps interactively.
 
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
+    ```bash
+    bash <(curl -fsSL https://raw.githubusercontent.com/samyns/Unit-3/main/install.sh)
+    ```
+  </Step>
+  <Step title="Log out and log in to Hyprland">
+    After installation completes, log out of your current session and select **Hyprland** from your display manager or TTY.
+  </Step>
+  <Step title="Pick a wallpaper">
+    Press `SUPER + P` to open the wallpaper picker and choose from the bundled NieR-themed wallpapers.
+  </Step>
+  <Step title="Personalize your setup">
+    Edit `~/.config/hypr/user.conf` to add your monitor layout, custom keybinds, and environment variables. This file is never overwritten by updates.
+  </Step>
+</Steps>
 
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  Unit-3 targets Arch Linux (rolling release). The installer requires `pacman` and `sudo`. Do not run it as root.
+</Note>

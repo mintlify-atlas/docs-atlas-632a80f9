@@ -1,0 +1,117 @@
+---
+title: "Personalizing Unit-3 with user.conf and .bashrc.local"
+description: "Safely customize your Hyprland config and shell environment using user.conf and .bashrc.local — two override files that Unit-3 updates never overwrite."
+---
+
+Unit-3 ships two dedicated override files that let you personalize every aspect of the desktop without ever touching the files that updates overwrite. Anything you place in `~/.config/hypr/user.conf` or `~/.bashrc.local` survives a `git pull` and reinstall cleanly — the installer creates both files empty on first run and leaves them alone from that point forward.
+
+## ~/.config/hypr/user.conf
+
+### Purpose
+
+`user.conf` is your personal Hyprland configuration layer. It is sourced at the very bottom of `hyprland.conf`, which means every directive you write there takes precedence over (or extends) the defaults that ship with Unit-3.
+
+```ini hyprland.conf (last lines — read only)
+# ═══════════════════════════════════════════════════════════════════
+# User overrides — see user.conf
+# This file is created empty by the installer and is NEVER overwritten
+# by future updates. Put your monitor setup, custom binds, env vars,
+# theme tweaks, etc. there.
+# ═══════════════════════════════════════════════════════════════════
+source = ~/.config/hypr/user.conf
+```
+
+### What to put in it
+
+`user.conf` accepts any valid Hyprland configuration syntax. Common uses include:
+
+- **Monitor layout** — resolution, refresh rate, position, and scaling for each display
+- **Custom keybinds** — additional `bind` / `bindr` / `bindm` lines on top of the defaults
+- **Environment variables** — `env =` lines for things like cursor theme, Qt scaling, or GPU drivers
+- **Window rules** — `windowrule` entries for your own applications
+- **Border color overrides** — change `col.active_border` or `col.inactive_border` without touching `hyprland.conf`
+
+### Example
+
+```ini ~/.config/hypr/user.conf
+# ── Monitor ────────────────────────────────────────────────────────
+# Single 2560×1440 monitor at 144 Hz, scale 1.0
+monitor = DP-1, 2560x1440@144, 0x0, 1
+
+# Second monitor to the right at 1080p
+monitor = HDMI-A-1, 1920x1080@60, 2560x0, 1
+
+# ── Environment ────────────────────────────────────────────────────
+env = XCURSOR_THEME, Bibata-Modern-Classic
+env = XCURSOR_SIZE, 20
+env = WLR_DRM_DEVICES, /dev/dri/card1
+
+# ── Custom keybind ─────────────────────────────────────────────────
+# Open file manager with SUPER+E
+bind = SUPER, E, exec, thunar
+
+# Open browser with SUPER+B
+bind = SUPER, B, exec, firefox
+
+# ── Override border colors ─────────────────────────────────────────
+general {
+    col.active_border   = rgba(c8a860ee)   # gold accent instead of sepia
+    col.inactive_border = rgba(0b0a09aa)
+}
+```
+
+The syntax is identical to standard Hyprland configuration — refer to the [Hyprland wiki](https://wiki.hyprland.org) for the full option reference.
+
+---
+
+## ~/.bashrc.local
+
+### Purpose
+
+`~/.bashrc.local` is your personal shell customization file. Unit-3's `.bashrc` sources it at the end of every interactive shell session, so any aliases, functions, or exports you add there are available immediately after you open a new terminal.
+
+```bash .bashrc (last lines — read only)
+# ─── User-specific overrides ───────────────────────────────────────
+[ -f ~/.bashrc.local ] && . ~/.bashrc.local
+```
+
+### What to put in it
+
+- **Aliases** — shorthand commands you use every day
+- **Shell functions** — multi-step operations wrapped in a callable name
+- **Exports** — `EDITOR`, `BROWSER`, language runtime paths, and anything else that belongs in your environment
+- **PATH extensions** — prepend or append directories so your own scripts are always found
+
+### Example
+
+```bash ~/.bashrc.local
+# ── Aliases ────────────────────────────────────────────────────────
+alias ll='ls -lah --color=auto'
+alias gs='git status'
+alias gc='git commit'
+alias up='paru -Syu'
+
+# ── Exports ────────────────────────────────────────────────────────
+export EDITOR=nvim
+export BROWSER=firefox
+export MANPAGER='nvim +Man!'
+
+# ── PATH extension ─────────────────────────────────────────────────
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+
+# ── Helper function ────────────────────────────────────────────────
+# mkcd: create a directory and immediately cd into it
+mkcd() {
+    mkdir -p "$1" && cd "$1"
+}
+```
+
+---
+
+<Warning>
+Never edit `~/.config/hypr/hyprland.conf` directly. Unit-3 updates overwrite that file. Any changes you make there will be lost the next time you pull a new version. Always use `~/.config/hypr/user.conf` instead.
+</Warning>
+
+<Tip>
+Use `user.conf` for **all** Hyprland personalization — monitor setup, keybinds, window rules, environment variables, and color overrides. It is the single file you need to version-control or back up to preserve your entire Hyprland setup.
+</Tip>
